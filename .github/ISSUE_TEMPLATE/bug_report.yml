@@ -1,0 +1,34 @@
+name: Bug report
+description: 报告可复现的问题
+title: "[Bug] "
+body:
+  - type: input
+    id: version
+    attributes:
+      label: 版本或 Git 提交
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Windows 构建、分辨率、缩放、输入法
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: 最少复现步骤
+      description: 优先使用自制样张，不包含私人截图、剪贴板内容或配置。
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: 预期与实际结果
+    validations:
+      required: true
+  - type: textarea
+    id: evidence_scope
+    attributes:
+      label: 证据范围
+      description: 注明真实操作、离屏图、合成输入或后台测试，以及是否每次出现。

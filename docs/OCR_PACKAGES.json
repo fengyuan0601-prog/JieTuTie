@@ -1,0 +1,83 @@
+[
+  {
+    "name": "RapidOcrNet",
+    "version": "4.2.0",
+    "sha256": "df7424e3b613bf356c5cf53e546aaacdfd000181a49840bc05ee49c7e35e4574",
+    "source": "https://www.nuget.org/packages/RapidOcrNet/4.2.0",
+    "repository": "https://github.com/BobLd/RapidOcrNet",
+    "commit": "708cae2fcb88720e1d891a81b5ee3e8b2bcc139e",
+    "license": "Apache-2.0"
+  },
+  {
+    "name": "Clipper2",
+    "version": "2.0.0",
+    "sha256": "f07dfcf6adccd035fde042f0ff6fd6d746b989e9bb361cda38216f185304172b",
+    "source": "https://www.nuget.org/packages/Clipper2/2.0.0",
+    "repository": "https://github.com/AngusJohnson/Clipper2",
+    "commit": null,
+    "license": "License.txt"
+  },
+  {
+    "name": "Microsoft.ML.OnnxRuntime",
+    "version": "1.29.0",
+    "sha256": "4557021fec4da3924e2e12ff44b1cc50b176de0d2c5c7daa89ab11c208b3a454",
+    "source": "https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime/1.29.0",
+    "repository": "https://github.com/Microsoft/onnxruntime.git",
+    "commit": "2e2543fbe9fae542f921d47a72d21d5a4ef0b710",
+    "license": "LICENSE"
+  },
+  {
+    "name": "Microsoft.ML.OnnxRuntime.Managed",
+    "version": "1.29.0",
+    "sha256": "81484c028e827d90028f4a4229c4a5bdc444952d02da8463d819139b13aa7e27",
+    "source": "https://www.nuget.org/packages/Microsoft.ML.OnnxRuntime.Managed/1.29.0",
+    "repository": "https://github.com/microsoft/onnxruntime",
+    "commit": "2e2543fbe9fae542f921d47a72d21d5a4ef0b710",
+    "license": "LICENSE.txt"
+  },
+  {
+    "name": "SkiaSharp",
+    "version": "3.119.1",
+    "sha256": "4c856be7636943d71a6f978909c1ff3981e334e4ca8700aaa4294ad9cf12e133",
+    "source": "https://www.nuget.org/packages/SkiaSharp/3.119.1",
+    "repository": "https://go.microsoft.com/fwlink/?linkid=868515",
+    "commit": "cc78b5933d23e6383db5d246e70db915770d55d6",
+    "license": "MIT"
+  },
+  {
+    "name": "SkiaSharp.NativeAssets.Win32",
+    "version": "3.119.1",
+    "sha256": "c923e49fc4ab4a13aa862842df7109e0726df5d7ac0c8482e20008e054018b65",
+    "source": "https://www.nuget.org/packages/SkiaSharp.NativeAssets.Win32/3.119.1",
+    "repository": "https://go.microsoft.com/fwlink/?linkid=868515",
+    "commit": "cc78b5933d23e6383db5d246e70db915770d55d6",
+    "license": "MIT"
+  },
+  {
+    "name": "SkiaSharp.NativeAssets.Linux.NoDependencies",
+    "version": "3.119.1",
+    "sha256": "4a9ad38720294e16c3a1e4e7fc969a4bb4ca766f5290ca153bc57c1ee0b2a692",
+    "source": "https://www.nuget.org/packages/SkiaSharp.NativeAssets.Linux.NoDependencies/3.119.1",
+    "repository": "https://go.microsoft.com/fwlink/?linkid=868515",
+    "commit": "cc78b5933d23e6383db5d246e70db915770d55d6",
+    "license": "MIT"
+  },
+  {
+    "name": "SkiaSharp.NativeAssets.macOS",
+    "version": "3.119.1",
+    "sha256": "d1024670ef753162d2790a44e19367fca515a0745cacf7836ca925c42541d34a",
+    "source": "https://www.nuget.org/packages/SkiaSharp.NativeAssets.macOS/3.119.1",
+    "repository": "https://go.microsoft.com/fwlink/?linkid=868515",
+    "commit": "cc78b5933d23e6383db5d246e70db915770d55d6",
+    "license": "MIT"
+  },
+  {
+    "name": "System.Numerics.Tensors",
+    "version": "9.0.0",
+    "sha256": "b750243c36002a62b28b1ac5d3fbc284ad340ba1494cc36aca110611a0b1f959",
+    "source": "https://www.nuget.org/packages/System.Numerics.Tensors/9.0.0",
+    "repository": "https://github.com/dotnet/runtime",
+    "commit": "9d5a6a9aa463d6d10b0b0ba6d5982cc82f363dc3",
+    "license": "MIT"
+  }
+]

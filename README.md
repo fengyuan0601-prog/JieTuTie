@@ -1,0 +1,54 @@
+# 截图贴 · JieTuTie
+
+截图、标注，随手贴。由一念开物 · IDEORIN 出品。
+
+Windows x64 桌面截图工具，使用 C#、WPF、.NET 10 和 Win32。应用代码按 **GPL-3.0-or-later** 开源，图标与第三方组件的许可分别保留。
+
+当前为 **0.6.0-preview.49 单屏验收候选**。截图、标注、贴图、离线 OCR 和纵向长截图已有实现；真实使用、性能、安装及视觉验收仍开放。支持范围与正式版条件见 [发行状态](docs/RELEASE_STATUS.md)，不能将后台检查通过写成正式 1.0 已完成。
+
+## 已实现的功能
+
+- 区域与可见窗口截图，选区微调和快捷键冲突反馈。
+- 矩形、椭圆、箭头、文字、画笔、编号、高亮、马赛克与实色遮挡；选择、移动、缩放、裁剪和撤销重做。
+- PNG/JPEG 保存、图像复制、导入与桌面贴图。
+- 随完整包提供的本地中英文 OCR 模型；识别结果随图像修订失效。
+- 单区域静态内容的纵向长截图、暂停继续、已确认部分保存。
+
+窗口截图读取可见桌面像素。OCR 为文本行粒度。长截图需避开固定栏、动画、多个滚动区和大幅跳动；实际支持的应用名单尚待验收。马赛克是视觉效果，保密内容应使用实色遮挡。
+
+应用核心处理不联网，不含账号、广告、遥测、自动上传或云 OCR。运行时不自动下载模型。开发者恢复 NuGet 或重新获取模型需要网络。
+
+## 从源码开始
+
+需要 Windows x64、PowerShell 7 和固定的 .NET SDK **10.0.402**。当前维护脚本按项目约定将工具、缓存、临时文件和输出放在 **E:**；没有 E: 的环境不在本轮脚本验证范围内。
+
+```powershell
+# 在 E: 下解压或克隆本仓库，使用 PowerShell 7。
+pwsh -File .\scripts\Test-Contributor.ps1 -Suite Core
+
+# 本地 OCR 与从未显示的 WPF 对象集成检查。
+pwsh -File .\scripts\Test-Contributor.ps1 -Suite Full
+```
+
+这些命令不启动产品窗口、不采集桌面、不读写系统剪贴板，不执行安装器，也不生成发行包。完整步骤、固定模型和工具说明见 [开源构建说明](docs/BUILD_OPEN_SOURCE.md)。
+
+已有便携候选的使用与第一轮实测步骤见 [单屏验收指南](docs/SINGLE_SCREEN_ACCEPTANCE.md)。当前源码树不存放历史二进制、原始桌面截图或私有验收日志。
+
+## 参与开发
+
+先读 [贡献指南](CONTRIBUTING.md)、[项目约定](AGENTS.md) 和 [正式版路线](docs/ROADMAP.md)。优先处理可复现的单屏问题、OCR 首次加载与热态性能、真实源应用长截图、安装生命周期和视觉/可访问性。
+
+[上游调研与复用计划](docs/OPEN_SOURCE_REUSE.md) 记录 ShareX、Greenshot 和 Text Grab 的确切源码快照、可参考模块与边界。引入上游代码时须保留对应许可证、版权和修改说明，并对截图贴自己的样例验证。
+
+[后台检查工作流](.github/workflows/background-checks.yml) 仅供维护者手动触发，需预先配置专用 Windows x64 / E: runner；尚未建立远程成功运行记录。真实桌面验收单独排期。
+
+## 许可与安全问题
+
+- 自有应用代码：[GPL-3.0-or-later](LICENSE)。
+- 原图标与规划资产：[CC0 声明](LICENSE-ASSETS.txt)。
+- 库、运行时及 OCR 模型：[依赖清单](DEPENDENCIES.md)、[第三方声明](THIRD_PARTY_NOTICES.md)。
+- 安全问题与隐私相关报告：[SECURITY.md](SECURITY.md)。
+
+GPL 允许按其条款使用、修改和再分发，包括商业使用。再分发者须履行源码及许可义务。用户截图和识别内容的权利不因应用许可证而改变。
+
+JieTuTie is a local-first Windows screenshot, annotation, pinning and offline OCR utility. This is a preview under single-display acceptance, not a validated stable release.

@@ -1,0 +1,9 @@
+CURRENT PRODUCT NAME: 截图贴 / JieTuTie
+Generation mode: built-in image_gen, transparent_background=true.
+The icon was generated before the user's naming correction. The initial name
+in the exact prompt below is historical only. No words or letters appear in
+the image. The unmodified source and format/size exports are used for 截图贴.
+
+EXACT ORIGINAL GENERATION PROMPT:
+Use case: logo-brand. Create exactly ONE polished Windows desktop application icon for 屏笺 PINVEA, an independent open-source screenshot, annotation and floating screenshot-pin utility. Asset type: square application icon, no wordmark. Subject: a bold compact rounded capture frame in luminous periwinkle/cobalt blue surrounding ONE slightly offset warm-white note card, with a tiny folded upper corner; the blue frame and white card interlock into a single memorable emblem of capturing a screen and pinning a reference card. The card is blank except a single short broad blue annotation stroke, no letters. A dark ink-navy rounded-square backing plate unifies the icon, with gently rounded corners and generous safe padding. Soft satin shallow 3D depth, crisp clean geometry, restrained highlight, front-on almost flat view, excellent silhouette at 32px, wide strokes and simple broad shapes. Palette: deep ink navy #17233D, periwinkle blue #7485F6, bright sky blue #A4B4FF, warm white #F5F7FF. Make this a distinctive calm professional everyday Windows utility icon, coherent with a family of refined software icons. Centered subject, icon occupies about 84 percent of square canvas. Transparent alpha outside rounded-square plate; no background scene. No readable text, no Chinese characters, no letters, no watermark, no tiny UI details, no scissors, no camera lens, no photographic content, no generic pushpin clip-art, no multiple options, no presentation sheet. Do not reproduce PixPin, Snipaste or any other existing software logo. Return just the one finished application icon.
+

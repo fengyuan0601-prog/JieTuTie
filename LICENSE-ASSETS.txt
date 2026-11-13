@@ -1,0 +1,22 @@
+SPDX-License-Identifier: CC0-1.0
+
+截图贴 / JieTuTie development planning text and icon artwork
+
+The original planning text and the generated PNG icon artwork, together with
+their ICO and PNG technical exports in this package, are offered under the
+Creative Commons CC0 1.0 Universal dedication, to the extent the dedicating
+party holds applicable copyright and related rights.
+
+Canonical declaration and legal text:
+https://creativecommons.org/publicdomain/zero/1.0/
+https://creativecommons.org/publicdomain/zero/1.0/legalcode.en
+
+This notice does not apply to future application source code, third-party
+software, upstream documentation, models, fonts, or other third-party material.
+The planned application-code license is GPL-3.0-or-later, with third-party
+licenses retained as applicable.
+
+The icon was created with an image-generation tool. No registered trademark,
+exclusive copyright, endorsement, or affiliation with PixPin is asserted.
+This dedication does not grant third-party trademark or patent rights.
+

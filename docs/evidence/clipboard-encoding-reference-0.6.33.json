@@ -1,0 +1,53 @@
+{
+  "version": "jietutie-clipboard-encoding-v1",
+  "origin": "Self-authored frozen BGRA inputs and PNG/DIB outputs of the actual preview.33 private encoder. No native clipboard API, windows, desktop or user images.",
+  "componentProductVersion": "0.6.0-preview.33",
+  "componentSha256": "9f0969f477ccc2e4933b0b929a7b620ae4818d8d73d7c984d8dc63e71e3ec685",
+  "nativeClipboardOwnerAbsent": true,
+  "cases": [
+    {
+      "id": "bottom-up-2x3",
+      "width": 2,
+      "height": 3,
+      "bgraBase64": "Ciha/wspW/8MKlz/DStd/w4sXv8PLV//",
+      "inputSha256": "b97b4abc5c427f117d086cd601625266d25e445900ce8c96bed00bc00972c86f",
+      "pngSha256": "8a6f0f7f39432bd7665bcbd0306ac1bdbbff1c8a86bcdd7b5673540cffe7b359",
+      "dibSha256": "82733ecb52cb8bd7217741a65614902110bf000507c2cb951b0734295614a104",
+      "pngBytes": 132,
+      "dibBytes": 64
+    },
+    {
+      "id": "all-alpha-16x16",
+      "width": 16,
+      "height": 16,
+      "bgraBase64": "AwULABQkEgElQxkCNmIgA0eBJwRYoC4Fab81BnrePAeL/UMInBxKCa07UQq\u002BWlgLz3lfDOCYZg3xt20OAtZ0DxP1exAkFIIRNTOJEkZSkBNXcZcUaJCeFXmvpRaKzqwXm\u002B2zGKwMuhm9K8EazkrIG99pzxzwiNYdAafdHhLG5B8j5esgNATyIUUj\u002BSJWQgAjZ2EHJHiADiWJnxUmmr4cJ6vdIyi8/CopzRsxKt46OCvvWT8sAHhGLRGXTS4itlQvM9VbMET0YjFVE2kyZjJwM3dRdzSIcH41mY\u002BFNqqujDe7zZM4zOyaOd0LoTruKqg7/0mvPBBotj0hh70\u002BMqbEP0PFy0BU5NJBZQPZQnYi4EOHQedEmGDuRal/9Ua6nvxHy70DSNzcCknt\u002BxFK/hoYSw85H0wgWCZNMXctTkKWNE9TtTtQZNRCUXXzSVKGElBTlzFXVKhQXlW5b2VWyo5sV9utc1jszHpZ/euBWg4KiFsfKY9cMEiWXUFnnV5ShqRfY6WrYHTEsmGF47lilgLAY6chx2S4QM5lyV/VZtp\u002B3GfrneNo/LzqaQ3b8Woe\u002BvhrLxn/bEA4Bm1RVw1uYnYUb3OVG3CEtCJxldMpcqbyMHO3ETd0yDA\u002BddlPRXbqbkx3\u002B41TeAysWnkdy2F6Lupoez8Jb3xQKHZ9YUd9fnJmhH\u002BDhYuAlKSSgaXDmYK24qCDxwGnhNggroXpP7WG\u002Bl68hwt9w4gcnMqJLbvRij7a2ItP\u002Bd\u002BMYBjmjXE37Y6CVvSPk3X7kKSUApG1swmSxtIQk9fxF5ToEB6V\u002BS8llgpOLJcbbTOYLIw6mT2rQZpOykibX\u002BlPnHAIVp2BJ12ekkZkn6Nla6C0hHKhxaN5otbCgKPn4Yek\u002BACOpQkflaYaPpynK12jqDx8qqlNm7GqXrq4q2/Zv6yA\u002BMatkRfNrqI21K\u002BzVduwxHTisdWT6bLmsvCz99H3tAjw/rUZDwW2Ki4MtztNE7hMbBq5XYshum6qKLt/yS\u002B8kOg2vaEHPb6yJkS/w0VLwNRkUsHlg1nC9qJgwwfBZ8QY4G7FKf91xjoefMdLPYPIXFyKyW17kcp\u002BmpjLj7mfzKDYps2x963Owha0z9M1u9DkVMLR9XPJ0gaS0NMXsdfUKNDe1Tnv5dZKDuzXWy3z2GxM\u002Btl9awHajooI25\u002BpD9ywyBbdwecd3tIGJN/jJSvg9EQy4QVjOeIWgkDjJ6FH5DjATuVJ31XmWv5c52sdY\u002Bh8PGrpjVtx6p56eOuvmX/swLiG7dHXje7i9pTv8xWb8AQ0ovEVU6nyJnKw8zeRt/RIsL71Wc/F9mruzPd7DdP4jCza\u002BZ1L4fquauj7v4nv/NCo9v3hx/3\u002B8uYE/w==",
+      "inputSha256": "3180b5e810c85eb96418068c3ed6053a89d540847c538d366784efb720c69a3e",
+      "pngSha256": "faf732cb9e7cb15a96699fd8e26695bc5efacdca7cc70f5a042de98ff6229e56",
+      "dibSha256": "a17868a3a4109721698a8d682b79f0eaf85f8a2475a480b8ada04a16ab2bde1a",
+      "pngBytes": 296,
+      "dibBytes": 1064
+    },
+    {
+      "id": "hidden-rgb-and-half-alpha",
+      "width": 2,
+      "height": 1,
+      "bgraBase64": "ZJbIAB48Wn8=",
+      "inputSha256": "699ce5f3fd8b5d402acbfecb058ff3388813870d4a0ef0cb620a4ccdf6aee506",
+      "pngSha256": "3078c238d09075f680c054f35e7b81907707601502a54e3fa56ac05bd2d63ca6",
+      "dibSha256": "790efde3e2aea111ff36e16eb37358e01eab6bc0e0f754656a716f57e12dd045",
+      "pngBytes": 124,
+      "dibBytes": 48
+    },
+    {
+      "id": "single-pixel",
+      "width": 1,
+      "height": 1,
+      "bgraBase64": "AgMF/w==",
+      "inputSha256": "81cffd3a0e999f928e7be0cf027cd144c572e04e3ee39fb52e230d7a49e7f265",
+      "pngSha256": "73a1b0ec7b03ab260e33695f791fdbf8891dab2dc812159606812e4fd5a06fad",
+      "dibSha256": "eadde46e0a13284dfdc82f027e3c718d4b5d52531336b7ec7c11fb6bfe670416",
+      "pngBytes": 120,
+      "dibBytes": 44
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+# 开源源码的独立构建
+
+## 固定环境
+
+- Windows x64，PowerShell 7。
+- .NET SDK 10.0.402；global.json 禁止滚动升级。SDK 默认路径 E:\Codex\Programs\dotnet\dotnet.exe。
+- 发布运行时 10.0.13，应用依赖和传递依赖使用仓库 lock 文件。
+- 安装器需要 NSIS 3.04，默认路径 E:\Codex\Programs\LocalMedia-NSIS\makensis.exe。后台检查不需要它。
+- 工具、仓库、缓存、临时文件及输出位于 E:；本机规则完整保留在 AGENTS.md。
+
+脚本不会安装工具、改系统目录或自动使用 C:/D: 代替 E:。使用其他 E: SDK 路径时传入 -Dotnet。预先准备环境，当前检查没有验证另一套工具链。
+
+## 检查新检出的源码
+
+在 E: 的新目录检出或解压源码后运行：
+
+```powershell
+pwsh -File .\scripts\Test-Contributor.ps1 -Suite Core
+pwsh -File .\scripts\Test-Contributor.ps1 -Suite Full
+```
+
+Core 先检查环境、以锁定依赖构建应用，再运行核心和合成平台检查。Full 再加真实本地模型 OCR 和从未显示的 WPF 对象集成检查。测试是返回非零失败码的实际控制台程序。
+
+脚本按进程设置 .NET 用户目录及 NuGet 全局包、HTTP、插件和临时缓存到 E:。报告与日志默认保存在 E:\Codex\Temp\JieTuTie-contributor-<唯一值>，不会生成产品发行包、启动产品窗口、访问桌面/剪贴板或执行安装器。原生 OCR 可能耗时较长；它的耗时不等于目标性能验收通过。
+
+完整模型随仓库源码保留，models/models.lock.json 固定来源、大小和 SHA-256。如缺失，可由开发者运行 scripts/Fetch-OcrModels.ps1 按已固定地址重新获取；这是显式联网准备步骤，产品运行不会调用它。第三方许可见 DEPENDENCIES.md 与 THIRD_PARTY_NOTICES.md。
+
+## 调试与打包
+
+用 IDE 打开 src/JieTuTie.App/JieTuTie.App.csproj。实际运行会创建窗口并注册托盘/快捷键，使用共享桌面前先安排好实测时段。
+
+发行脚本 scripts/build.ps1 使用测试、锁定还原、自包含发布和可选 NSIS 打包。默认版本仍是冻结的 .49，已有本地发行文件时禁止为本次开源整理覆盖或重打。需要新发行时，先完成有意义的改动，再使用新的预览版本号。
+
+```powershell
+# 只在需要新发行时，填入实际新版本号；不是本次开源检查命令。
+# pwsh -File .\scripts\build.ps1 -Version <新的预览版本> -SkipInstaller
+```
+
+本仓库不包含历史 dist、私有工作日志和实际桌面截图。只保留 tests 引用的自制 OCR/PNG/编码样本。历史冻结报告仍在维护工作区保存，不能由缺失的桌面实测结果推断正式版通过。
+
+## GitHub 后台工作流
+
+.github/workflows/background-checks.yml 只提供 workflow_dispatch，使用维护者预先配置的 self-hosted / Windows / X64 / jietutie-e 专用 runner。仓库及 runner 工作目录必须都在 E:，SDK 已安装。它不安装 runner、不注册服务、不自动执行外部 PR，也不运行桌面或安装验收。
+
+工作流尚未在远程执行。它的成功只证明该次后台检查范围；正式发布仍按 RELEASE_STATUS.md 的实际验收条件。

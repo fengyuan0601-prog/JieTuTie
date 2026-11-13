@@ -1,0 +1,18 @@
+* text=auto
+*.cs text eol=crlf
+*.csproj text eol=crlf
+*.ps1 text eol=crlf
+*.md text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.png binary
+*.jpg binary
+*.ico binary
+*.onnx binary
+# Preserve the already frozen production snapshot byte for byte.
+src/** -text
+models/** -text
+licenses/** -text
+LICENSE -text
+LICENSE-ASSETS.txt -text

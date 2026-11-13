@@ -1,0 +1,67 @@
+{
+  "baselineVersion": "0.6.0-preview.45",
+  "baselineSha256": "9a422356fccead4d012dfbfc0882263f59db9f0278d8f1677843401eea9dcb32",
+  "scope": "Five fixed self-authored PNG encodings; known actual .45 BGRA pixel hashes, independent of the replacement buffer implementation.",
+  "fixtures": [
+    {
+      "name": "bgra-small.png",
+      "inputSha256": "a76cd20abb7dc3565b87b6f8b6cf7fec39c89554215bfd5abe04c2f91df2cee0",
+      "pixelSha256": "8ca2df4b8998cfa9355c96e5881ec5135aa85cac7d2bf3754689dc53c485dc83",
+      "prototypePixelSha256": "8ca2df4b8998cfa9355c96e5881ec5135aa85cac7d2bf3754689dc53c485dc83",
+      "width": 3,
+      "height": 2,
+      "workerHash": "8ca2df4b8998cfa9355c96e5881ec5135aa85cac7d2bf3754689dc53c485dc83",
+      "frozen": true,
+      "dpiX": 96,
+      "dpiY": 96
+    },
+    {
+      "name": "indexed.png",
+      "inputSha256": "b2ddd39611a6155fc685f650317a5a7ae071d7d716a558dfbe2b08184bc1acc6",
+      "pixelSha256": "41c58bea052b89a06f1dbd013637688beda9088d321c8b1e0e0f50a48f95678e",
+      "prototypePixelSha256": "41c58bea052b89a06f1dbd013637688beda9088d321c8b1e0e0f50a48f95678e",
+      "width": 31,
+      "height": 19,
+      "workerHash": "41c58bea052b89a06f1dbd013637688beda9088d321c8b1e0e0f50a48f95678e",
+      "frozen": true,
+      "dpiX": 96,
+      "dpiY": 96
+    },
+    {
+      "name": "gray16.png",
+      "inputSha256": "3811d339022526b5e4b6e2d3786535153575e6c7ca69608d361c3472c4fc4531",
+      "pixelSha256": "2371850382dca2a7848106e5590a79abc884e892ae97e0e63c9c08f2a499d9d7",
+      "prototypePixelSha256": "2371850382dca2a7848106e5590a79abc884e892ae97e0e63c9c08f2a499d9d7",
+      "width": 17,
+      "height": 9,
+      "workerHash": "2371850382dca2a7848106e5590a79abc884e892ae97e0e63c9c08f2a499d9d7",
+      "frozen": true,
+      "dpiX": 96,
+      "dpiY": 96
+    },
+    {
+      "name": "rgb24.png",
+      "inputSha256": "ad28761dade8cfac70fa7e87cf695260dfe45993d94ed6f67a7c7a832d91f230",
+      "pixelSha256": "92123ed4aa78ff9bda2afeae8fb65e14e30f4dc28acdebdfa398784d8249d4fd",
+      "prototypePixelSha256": "92123ed4aa78ff9bda2afeae8fb65e14e30f4dc28acdebdfa398784d8249d4fd",
+      "width": 13,
+      "height": 7,
+      "workerHash": "92123ed4aa78ff9bda2afeae8fb65e14e30f4dc28acdebdfa398784d8249d4fd",
+      "frozen": true,
+      "dpiX": 96,
+      "dpiY": 96
+    },
+    {
+      "name": "bgr32.png",
+      "inputSha256": "fd8132a565dbe1a8e0dd4ad3700db0fc58d052905d223c0185559eec6c7ebab9",
+      "pixelSha256": "9370aa65f943830f6cf984a16bdd42cc4d09c13d4697e4044690286c835a837c",
+      "prototypePixelSha256": "9370aa65f943830f6cf984a16bdd42cc4d09c13d4697e4044690286c835a837c",
+      "width": 11,
+      "height": 5,
+      "workerHash": "9370aa65f943830f6cf984a16bdd42cc4d09c13d4697e4044690286c835a837c",
+      "frozen": true,
+      "dpiX": 96,
+      "dpiY": 96
+    }
+  ]
+}

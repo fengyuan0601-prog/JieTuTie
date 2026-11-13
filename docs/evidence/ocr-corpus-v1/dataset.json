@@ -1,0 +1,286 @@
+{
+  "Version": "jietutie-synthetic-ocr-v1",
+  "Origin": "Self-authored text rendered in-process; no user images or desktop capture.",
+  "Font": "Microsoft YaHei",
+  "FontFileSha256": "d79c55e68b1131eea0cc1c47be4f572d964f28c682e143db2ad09c1e4cb07a3f",
+  "Normalization": "Unicode NFC, remove Unicode whitespace, preserve case/punctuation; Unicode scalar Levenshtein; CER can exceed 1.",
+  "Cases": [
+    {
+      "Id": "mixed-40",
+      "Description": "\u5927\u5B57\u53F7\u4E2D\u82F1\u6587\u57FA\u7EBF",
+      "File": "mixed-40.png",
+      "Sha256": "3ae9cdfe89dd1fce4fe2b72cb084d25117f8fdc4a534febdc12602ba2fd22915",
+      "Width": 1000,
+      "Height": 360,
+      "Lines": [
+        {
+          "Text": "\u622A\u56FE\u8D34 \u4E2D\u6587\u8BC6\u522B\u6D4B\u8BD5",
+          "Bounds": {
+            "X": 28,
+            "Y": 24,
+            "Width": 371.8366666666667,
+            "Height": 52.79333333333334
+          }
+        },
+        {
+          "Text": "JieTuTie OCR 2026 A12345",
+          "Bounds": {
+            "X": 28,
+            "Y": 92,
+            "Width": 513.26,
+            "Height": 52.79333333333334
+          }
+        },
+        {
+          "Text": "SECRET 987654",
+          "Bounds": {
+            "X": 28,
+            "Y": 160,
+            "Width": 295.45000000000005,
+            "Height": 52.79333333333334
+          }
+        }
+      ]
+    },
+    {
+      "Id": "chinese-24",
+      "Description": "\u666E\u901A\u5B57\u53F7\u4E2D\u6587\u53CA\u6807\u70B9",
+      "File": "chinese-24.png",
+      "Sha256": "7447d901c0ff026152c50605b4bb3720153a7890696156b38262d8e4774c1004",
+      "Width": 1040,
+      "Height": 260,
+      "Lines": [
+        {
+          "Text": "\u622A\u56FE\u3001\u6807\u6CE8\uFF0C\u968F\u624B\u8D34\u3002",
+          "Bounds": {
+            "X": 28,
+            "Y": 24,
+            "Width": 240.00000000000003,
+            "Height": 31.67666666666667
+          }
+        },
+        {
+          "Text": "\u6587\u5B57\u8BC6\u522B\u5728\u672C\u673A\u5B8C\u6210\uFF0C\u4E0D\u9700\u8981\u8D26\u53F7\u3002",
+          "Bounds": {
+            "X": 28,
+            "Y": 64.8,
+            "Width": 384,
+            "Height": 31.67666666666667
+          }
+        },
+        {
+          "Text": "\u4FDD\u5B58\u5931\u8D25\u540E\u4FDD\u7559\u56FE\u50CF\uFF0C\u53EF\u4EE5\u91CD\u8BD5\u3002",
+          "Bounds": {
+            "X": 28,
+            "Y": 105.6,
+            "Width": 360,
+            "Height": 31.67666666666667
+          }
+        }
+      ]
+    },
+    {
+      "Id": "latin-16",
+      "Description": "\u5C0F\u5B57\u53F7\u82F1\u6587\u3001\u65E5\u671F\u3001\u5C0F\u6570\u548C\u6613\u6DF7\u6DC6\u5B57\u7B26",
+      "File": "latin-16.png",
+      "Sha256": "036df19037ff2f569fffad00278585fbc10da59f13fdb713e90cdaf6e9ac69b2",
+      "Width": 900,
+      "Height": 230,
+      "Lines": [
+        {
+          "Text": "Invoice 2026-10-30",
+          "Bounds": {
+            "X": 28,
+            "Y": 24,
+            "Width": 148.14000000000001,
+            "Height": 21.116666666666667
+          }
+        },
+        {
+          "Text": "Total 1234.56 USD",
+          "Bounds": {
+            "X": 28,
+            "Y": 51.2,
+            "Width": 141.39000000000001,
+            "Height": 21.116666666666667
+          }
+        },
+        {
+          "Text": "A0 O0 I1 l1 8B S5",
+          "Bounds": {
+            "X": 28,
+            "Y": 78.4,
+            "Width": 132.49666666666667,
+            "Height": 21.116666666666667
+          }
+        }
+      ]
+    },
+    {
+      "Id": "dense-20",
+      "Description": "\u5BC6\u96C6\u4E2D\u6587\u591A\u884C",
+      "File": "dense-20.png",
+      "Sha256": "38f912208279c8ea07892392b81202b2d9dfd69a3c473074b893955b3e948e58",
+      "Width": 1100,
+      "Height": 360,
+      "Lines": [
+        {
+          "Text": "\u7B2C\u4E00\u884C\uFF1A\u6253\u5F00\u622A\u56FE\u5DE5\u5177\uFF0C\u9009\u62E9\u9700\u8981\u4FDD\u5B58\u7684\u533A\u57DF\u3002",
+          "Bounds": {
+            "X": 28,
+            "Y": 24,
+            "Width": 420,
+            "Height": 26.39666666666667
+          }
+        },
+        {
+          "Text": "\u7B2C\u4E8C\u884C\uFF1A\u6DFB\u52A0\u77E9\u5F62\u3001\u7BAD\u5934\u3001\u6587\u5B57\u4E0E\u4E0D\u900F\u660E\u906E\u6321\u3002",
+          "Bounds": {
+            "X": 28,
+            "Y": 58,
+            "Width": 420,
+            "Height": 26.39666666666667
+          }
+        },
+        {
+          "Text": "\u7B2C\u4E09\u884C\uFF1A\u64A4\u9500\u548C\u91CD\u505A\u5E94\u4FDD\u6301\u53EF\u7F16\u8F91\u5BF9\u8C61\u7684\u987A\u5E8F\u3002",
+          "Bounds": {
+            "X": 28,
+            "Y": 92,
+            "Width": 420,
+            "Height": 26.39666666666667
+          }
+        },
+        {
+          "Text": "\u7B2C\u56DB\u884C\uFF1A\u7F29\u653E\u8D34\u56FE\u4E0D\u4F1A\u6539\u53D8\u5BFC\u51FA\u56FE\u7247\u7684\u50CF\u7D20\u3002",
+          "Bounds": {
+            "X": 28,
+            "Y": 126,
+            "Width": 400,
+            "Height": 26.39666666666667
+          }
+        },
+        {
+          "Text": "\u7B2C\u4E94\u884C\uFF1A\u56FE\u50CF\u66F4\u6539\u540E\uFF0C\u65E7\u7684\u6587\u5B57\u8BC6\u522B\u7ED3\u679C\u5931\u6548\u3002",
+          "Bounds": {
+            "X": 28,
+            "Y": 160,
+            "Width": 420,
+            "Height": 26.39666666666667
+          }
+        },
+        {
+          "Text": "\u7B2C\u516D\u884C\uFF1A\u8FD9\u91CC\u53EA\u4F7F\u7528\u81EA\u5236\u5185\u5BB9\uFF0C\u4E0D\u8BFB\u53D6\u7528\u6237\u56FE\u7247\u3002",
+          "Bounds": {
+            "X": 28,
+            "Y": 194,
+            "Width": 440,
+            "Height": 26.39666666666667
+          }
+        }
+      ]
+    },
+    {
+      "Id": "dark-28",
+      "Description": "\u6DF1\u8272\u80CC\u666F\u767D\u8272\u6587\u5B57",
+      "File": "dark-28.png",
+      "Sha256": "db5cce707eb0eaf7ab2f51858a3e4a348377fa67cc858de09452b8e94b80e844",
+      "Width": 1000,
+      "Height": 230,
+      "Lines": [
+        {
+          "Text": "\u6DF1\u8272\u80CC\u666F \u4E2D\u6587\u6D4B\u8BD5",
+          "Bounds": {
+            "X": 28,
+            "Y": 24,
+            "Width": 232.2866666666667,
+            "Height": 36.95666666666667
+          }
+        },
+        {
+          "Text": "Dark mode: JieTuTie 2026",
+          "Bounds": {
+            "X": 28,
+            "Y": 71.6,
+            "Width": 344.96333333333337,
+            "Height": 36.95666666666667
+          }
+        }
+      ]
+    },
+    {
+      "Id": "rotated-180",
+      "Description": "\u6574\u56FE\u5012\u7F6E\uFF0C\u8BB0\u5F55\u65B9\u5411\u5904\u7406\u548C\u9605\u8BFB\u987A\u5E8F",
+      "File": "rotated-180.png",
+      "Sha256": "a7b4b5d5c0a698f7ff129550b7f2cc0fb7067afccd95596a53d2d0e035ddd2cb",
+      "Width": 1000,
+      "Height": 230,
+      "Lines": [
+        {
+          "Text": "\u5012\u7F6E\u6587\u5B57\u8BC6\u522B\u6D4B\u8BD5",
+          "Bounds": {
+            "X": 716,
+            "Y": 163.76666666666665,
+            "Width": 256,
+            "Height": 42.233333333333334
+          }
+        },
+        {
+          "Text": "JieTuTie upside down 180",
+          "Bounds": {
+            "X": 576.95,
+            "Y": 109.36666666666666,
+            "Width": 395.05,
+            "Height": 42.233333333333334
+          }
+        }
+      ]
+    },
+    {
+      "Id": "jpeg-40",
+      "Description": "\u8D28\u91CF 40 \u7684\u6709\u635F JPEG",
+      "File": "jpeg-40.jpg",
+      "Sha256": "01b09aa9f0f26684898dd60af928b22de57ec717fc798022910fca4639df7950",
+      "Width": 1040,
+      "Height": 260,
+      "Lines": [
+        {
+          "Text": "\u538B\u7F29\u56FE\u7247 \u4E2D\u6587\u4E0E\u82F1\u6587\u6DF7\u6392",
+          "Bounds": {
+            "X": 28,
+            "Y": 24,
+            "Width": 271.1,
+            "Height": 31.67666666666667
+          }
+        },
+        {
+          "Text": "JPEG quality 40: ABC 123456",
+          "Bounds": {
+            "X": 28,
+            "Y": 64.8,
+            "Width": 327.81666666666666,
+            "Height": 31.67666666666667
+          }
+        },
+        {
+          "Text": "\u91CD\u590D\u538B\u7F29\u53EF\u80FD\u9020\u6210\u6587\u5B57\u7EC6\u8282\u635F\u5931\u3002",
+          "Bounds": {
+            "X": 28,
+            "Y": 105.6,
+            "Width": 360,
+            "Height": 31.67666666666667
+          }
+        }
+      ]
+    },
+    {
+      "Id": "blank",
+      "Description": "\u7A7A\u767D\u8F93\u5165\uFF0C\u89C2\u5BDF\u8BEF\u68C0",
+      "File": "blank.png",
+      "Sha256": "30d6fb572fa6e2a7986dae6901ce4de52deb3c762a5fd65b2289c694a85db730",
+      "Width": 640,
+      "Height": 240,
+      "Lines": []
+    }
+  ]
+}

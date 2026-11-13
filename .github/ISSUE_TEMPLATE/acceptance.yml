@@ -1,0 +1,34 @@
+name: Single-screen acceptance
+description: 提交单屏实际使用结果
+title: "[Acceptance] "
+body:
+  - type: input
+    id: version
+    attributes:
+      label: 应用版本或提交
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows 版本与构建号
+    validations:
+      required: true
+  - type: input
+    id: display
+    attributes:
+      label: 单屏分辨率与系统缩放
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: 实际执行的流程和逐项结果
+      description: 截图、标注、IME、保存、粘贴、贴图、断网 OCR、源应用长截图等；未做的写未测试。
+    validations:
+      required: true
+  - type: textarea
+    id: failures
+    attributes:
+      label: 失败步骤与可复现性
+      description: 不上传私人内容；图片和日志限获授权的自制样例。

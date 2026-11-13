@@ -1,0 +1,46 @@
+name: Background checks
+
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Background test suite
+        required: true
+        default: Core
+        type: choice
+        options:
+          - Core
+          - Full
+
+permissions:
+  contents: read
+
+concurrency:
+  group: jietutie-background-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  background:
+    runs-on: [self-hosted, Windows, X64, jietutie-e]
+    timeout-minutes: 45
+    steps:
+      - name: Check dedicated E drive environment
+        shell: pwsh
+        run: |
+          if (-not $env:GITHUB_WORKSPACE.StartsWith('E:\', [StringComparison]::OrdinalIgnoreCase)) {
+            throw 'Provision the runner work directory on E: before running this workflow.'
+          }
+          if (-not (Test-Path -LiteralPath 'E:\Codex\Programs\dotnet\dotnet.exe')) {
+            throw 'Provision the pinned .NET SDK on E: before running this workflow.'
+          }
+      - name: Checkout reviewed source
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6, checked 2026-11-13
+        with:
+          persist-credentials: false
+          clean: false
+      - name: Compile and run background checks
+        shell: pwsh
+        env:
+          JIETUTIE_SUITE: ${{ inputs.suite }}
+        run: |
+          & .\scripts\Test-Contributor.ps1 -Suite $env:JIETUTIE_SUITE

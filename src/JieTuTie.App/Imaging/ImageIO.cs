@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+using System;
+using System.IO;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using JieTuTie.Core;
+
+namespace JieTuTie.Imaging;
+
+public static class ImageIO
+{
+    public static BitmapSource Import(string path)
+    {
+        string extension = Path.GetExtension(path).ToLowerInvariant();
+        if (extension is not ".png" and not ".jpg" and not ".jpeg") throw new NotSupportedException("仅支持 PNG 和 JPEG 图片。");
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+        // Inspect header dimensions before allocating the decoded pixel buffer.
+        var decoder = BitmapDecoder.Create(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnDemand);
+        if (decoder is not PngBitmapDecoder && decoder is not JpegBitmapDecoder) throw new NotSupportedException("文件内容必须为 PNG 或 JPEG。");
+        var frame = decoder.Frames[0]; CaptureDocument.ValidateDimensions(frame.PixelWidth, frame.PixelHeight);
+        ushort orientation = 1;
+        if (frame.Metadata is BitmapMetadata metadata)
+        {
+            try { if (metadata.GetQuery("/app1/ifd/{ushort=274}") is object value) orientation = Convert.ToUInt16(value); }
+            catch (Exception ex) when (ex is NotSupportedException or System.Runtime.InteropServices.COMException or FormatException or InvalidCastException) { }
+        }
+        BitmapSource source = frame;
+        var transform = OrientationTransform(orientation);
+        if (transform != null) source = new TransformedBitmap(source, transform);
+        // Copy pixels into a metadata-free buffer. PreservePixelFormat alone would keep EXIF on the frame.
+        var normalized = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
+        // Copy into a private native pixel buffer, avoiding a second full managed image array.
+        var result = new WriteableBitmap(normalized.PixelWidth, normalized.PixelHeight, 96, 96, PixelFormats.Bgra32, null);
+        result.Lock();
+        try
+        {
+            var area = new System.Windows.Int32Rect(0, 0, result.PixelWidth, result.PixelHeight);
+            normalized.CopyPixels(area, result.BackBuffer, checked(result.BackBufferStride * result.PixelHeight), result.BackBufferStride);
+            result.AddDirtyRect(area);
+        }
+        finally { result.Unlock(); }
+        result.Freeze(); return result;
+    }
+
+    private static Transform? OrientationTransform(ushort orientation)
+    {
+        // Matrices implement EXIF's eight orientations; TransformedBitmap translates output into positive bounds.
+        return orientation switch
+        {
+            2 => new MatrixTransform(-1, 0, 0, 1, 0, 0),
+            3 => new MatrixTransform(-1, 0, 0, -1, 0, 0),
+            4 => new MatrixTransform(1, 0, 0, -1, 0, 0),
+            5 => new MatrixTransform(0, 1, 1, 0, 0, 0),
+            6 => new MatrixTransform(0, 1, -1, 0, 0, 0),
+            7 => new MatrixTransform(0, -1, -1, 0, 0, 0),
+            8 => new MatrixTransform(0, -1, 1, 0, 0, 0),
+            _ => null
+        };
+    }
+
+    public static void Save(BitmapSource snapshot, string path)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        string fullPath = Path.GetFullPath(path);
+        string extension = Path.GetExtension(fullPath).ToLowerInvariant();
+        BitmapEncoder encoder = extension switch
+        {
+            ".png" => new PngBitmapEncoder(),
+            ".jpg" or ".jpeg" => new JpegBitmapEncoder { QualityLevel = 95 },
+            _ => throw new NotSupportedException("保存格式须为 PNG 或 JPEG。")
+        };
+        // A new frame deliberately excludes source metadata, thumbnails and color-context payloads.
+        encoder.Frames.Add(BitmapFrame.Create(snapshot, null, null, null));
+        string temp = Path.Combine(Path.GetDirectoryName(fullPath)!, "." + Path.GetFileName(fullPath) + "." + Guid.NewGuid().ToString("N") + ".tmp");
+        try
+        {
+            using (var stream = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { encoder.Save(stream); stream.Flush(true); }
+            if (File.Exists(fullPath)) File.Replace(temp, fullPath, null);
+            else File.Move(temp, fullPath);
+        }
+        finally { try { if (File.Exists(temp)) File.Delete(temp); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
+    }
+}

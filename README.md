@@ -32,6 +32,8 @@ pwsh -File .\scripts\Test-Contributor.ps1 -Suite Full
 
 这些命令不启动产品窗口、不采集桌面、不读写系统剪贴板，不执行安装器，也不生成发行包。完整步骤、固定模型和工具说明见 [开源构建说明](docs/BUILD_OPEN_SOURCE.md)。
 
+2026-11-13 已完成同宿主新克隆源码的应用构建及四组后台检查，范围与结果见 [源码检查记录](docs/SOURCE_CHECK_20261113.md)。远程 CI 与干净 Windows 另行验收。
+
 已有便携候选的使用与第一轮实测步骤见 [单屏验收指南](docs/SINGLE_SCREEN_ACCEPTANCE.md)。当前源码树不存放历史二进制、原始桌面截图或私有验收日志。
 
 ## 参与开发

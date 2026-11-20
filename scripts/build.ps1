@@ -2,7 +2,7 @@
 param(
     [string]$Dotnet = 'E:\Codex\Programs\dotnet\dotnet.exe',
     [string]$Nsis = 'E:\Codex\Programs\LocalMedia-NSIS\makensis.exe',
-    [string]$Version = '0.6.0-preview.49',
+    [string]$Version = '0.6.0-preview.50',
     [switch]$SkipTests,
     [switch]$SyntheticOnly,
     [switch]$DesktopValidation,

@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
@@ -121,6 +120,32 @@ public sealed class OcrService : IDisposable
         token.ThrowIfCancellationRequested();
     }
 
+    internal static SKBitmap PrepareBitmap(BitmapSource source, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var converted = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
+        var info = new SKImageInfo(source.PixelWidth, source.PixelHeight, SKColorType.Bgra8888, SKAlphaType.Opaque);
+        int stride = checked(info.Width * 4);
+        int byteCount = checked(stride * info.Height);
+        var bitmap = new SKBitmap();
+        try
+        {
+            if (!bitmap.TryAllocPixels(info, stride))
+                throw new OutOfMemoryException("无法为离线文字识别分配图像内存。请裁剪后重试。");
+
+            // Copy into the bitmap that inference will read instead of staging a full managed array.
+            converted.CopyPixels(Int32Rect.Empty, bitmap.GetPixels(), byteCount, stride);
+            CompositeOverWhite(bitmap.GetPixelSpan(), token);
+            bitmap.NotifyPixelsChanged();
+            return bitmap;
+        }
+        catch
+        {
+            bitmap.Dispose();
+            throw;
+        }
+    }
+
     public async Task<OcrResult> RecognizeAsync(BitmapSource flattened, long revision, CancellationToken token)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -133,7 +158,6 @@ public sealed class OcrService : IDisposable
         // Multiple waiting documents therefore do not each allocate another full BGRA buffer.
         var frozen = flattened.IsFrozen ? flattened : flattened.Clone();
         if (!frozen.IsFrozen) frozen.Freeze();
-        byte[]? pixels = null;
         await _gate.WaitAsync(token).ConfigureAwait(false);
         try
         {
@@ -141,10 +165,6 @@ public sealed class OcrService : IDisposable
             {
                 token.ThrowIfCancellationRequested();
                 ObjectDisposedException.ThrowIf(_disposed, this);
-                var converted = new FormatConvertedBitmap(frozen, PixelFormats.Bgra32, null, 0);
-                int stride = checked(width * 4);
-                pixels = new byte[checked(stride * height)];
-                converted.CopyPixels(pixels, stride, 0);
                 if (_engine is null)
                 {
                     // Recheck immediately before loading; corrupt files fail safely.
@@ -160,11 +180,7 @@ public sealed class OcrService : IDisposable
                     }
                     catch { engine.Dispose(); throw; }
                 }
-                token.ThrowIfCancellationRequested();
-                // Transparent source pixels are composited over white rather than read as hidden RGB.
-                CompositeOverWhite(pixels,token);
-                using var bitmap = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Opaque));
-                Marshal.Copy(pixels, 0, bitmap.GetPixels(), pixels.Length);
+                using var bitmap = PrepareBitmap(frozen, token);
                 // RapidOcrNet maps padding and detector resizing back to source-image pixels.
                 var result = _engine.Detect(bitmap, RapidOcrOptions.Default with
                 {
@@ -189,7 +205,6 @@ public sealed class OcrService : IDisposable
         }
         finally
         {
-            if (pixels is not null) Array.Clear(pixels);
             if (_disposed) { _engine?.Dispose(); _engine = null; }
             _gate.Release();
         }

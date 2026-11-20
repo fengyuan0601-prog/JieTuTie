@@ -6,7 +6,10 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using JieTuTie.Ocr;
+using SkiaSharp;
 
 internal static partial class Program
 {
@@ -30,7 +33,48 @@ internal static partial class Program
         var hidden=new byte[]{11,128,249,0};OcrService.CompositeOverWhite(hidden,CancellationToken.None);Check(hidden.All(value=>value==255),"Fully transparent hidden RGB is replaced with opaque white");
         using var cancellation=new CancellationTokenSource();cancellation.Cancel();var cancelled=new byte[32768];var snapshot=cancelled.ToArray();bool stopped=false;try{OcrService.CompositeOverWhite(cancelled,cancellation.Token);}catch(OperationCanceledException){stopped=true;}Check(stopped&&cancelled.SequenceEqual(snapshot),"Cancelled pixel preparation stops before touching its buffer");
         var invalid=new byte[]{1,2,3};bool refused=false;try{OcrService.CompositeOverWhite(invalid,CancellationToken.None);}catch(ArgumentException){refused=true;}Check(refused&&invalid.SequenceEqual(new byte[]{1,2,3}),"Malformed BGRA length is rejected without buffer mutation");
+        TestNativeInput();
     }
+
+    private static void TestNativeInput()
+    {
+        const int width = 257;
+        const int height = 3;
+        foreach (var format in new[] { PixelFormats.Bgra32, PixelFormats.Pbgra32, PixelFormats.Bgr24, PixelFormats.Gray8 })
+        {
+            int channels = format.BitsPerPixel / 8;
+            int rowBytes = width * channels;
+            int sourceStride = (rowBytes + 3) & ~3;
+            byte[] sourcePixels = new byte[sourceStride * height];
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    int offset = y * sourceStride + x * channels;
+                    byte alpha = (byte)(x + 31 * y);
+                    for (int channel = 0; channel < Math.Min(channels, 3); channel++)
+                    {
+                        int value = (61 * channel + 13 * x + 17 * y) & 255;
+                        sourcePixels[offset + channel] = (byte)(format == PixelFormats.Pbgra32 ? value * alpha / 255 : value);
+                    }
+                    if (channels == 4) sourcePixels[offset + 3] = alpha;
+                }
+            }
+            var source = BitmapSource.Create(width, height, 96, 96, format, null, sourcePixels, sourceStride);
+            source.Freeze();
+            int bgraStride = width * 4;
+            byte[] expected = new byte[bgraStride * height];
+            new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0).CopyPixels(expected, bgraStride, 0);
+            BaselineComposite(expected);
+
+            using var prepared = OcrService.PrepareBitmap(source, CancellationToken.None);
+            Check(prepared.Width == width && prepared.Height == height && prepared.RowBytes == bgraStride &&
+                prepared.ColorType == SKColorType.Bgra8888 && prepared.AlphaType == SKAlphaType.Opaque &&
+                prepared.GetPixelSpan().SequenceEqual(expected),
+                $"Native OCR bitmap matches the old white composite byte for byte for {format}, including odd-width rows");
+        }
+    }
+
     private static void BaselineComposite(byte[] pixels)
     {
         // Frozen .31 algorithm retained as the paired reference, not used by the product.

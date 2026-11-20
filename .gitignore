@@ -37,6 +37,7 @@
 !/docs/ADR-001.md
 !/docs/SETTINGS_STORAGE.md
 !/docs/OCR_DEPENDENCIES.md
+!/docs/OCR_BUFFER_TRANSFER.md
 !/docs/OCR_PACKAGES.json
 !/docs/SINGLE_SCREEN_ACCEPTANCE.md
 !/docs/acceptance/

@@ -5,7 +5,7 @@
 - 许可证：自有源码 GPL-3.0-or-later；第三方、模型及资产许可分别保留。
 - 本地源码仓库：由当前维护工程建立，公开文件按 .gitignore 的根目录与文档白名单选择。
 - 远程公共仓库：**已公开**，地址 https://github.com/fengyuan0601-prog/JieTuTie 。2026-12-12 由用户授权创建并设为公开；GitHub 显示默认分支 main、许可证识别为 GPL-3.0。已推送 `main` 与 `release/1.0.0`（1.0.0 单屏验收后的源码）。
-- 二进制发行：安装包、便携包与 SHA-256 清单**尚未上传** GitHub Release，不提供未经核实的下载地址。
+- 二进制发行：**已发布** [v1.0.0 Release](https://github.com/fengyuan0601-prog/JieTuTie/releases/tag/v1.0.0)，包含安装包、便携包、源码包与 SHA256SUMS.txt。发布后从公开地址匿名下载，三件包 SHA-256 与验收记录一致。程序未做代码签名。
 - 用户已确认 GitHub 名称：fengyuan0601-prog/JieTuTie。
 - GitHub 工作流：已提供配置，**尚未远程运行**，不显示成功徽章。
 - 本地独立检出：应用构建及 189 核心、123 合成平台、42 OCR、795 集成通过，见 [源码检查记录](SOURCE_CHECK_20261113.md)；同宿主、已有包缓存。

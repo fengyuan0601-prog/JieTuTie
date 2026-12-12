@@ -46,6 +46,7 @@ public sealed class App : Application
     private Forms.NotifyIcon? tray;
     private HotkeyService? hotkeys;
     private HomeWindow? home;
+    private CaptureShelfWindow? captureShelf;
     private bool capturing;
     private bool quitting;
     private Mutex? mutex;
@@ -77,7 +78,7 @@ public sealed class App : Application
             if(loadedSettings.Warning!=null)ConfigStatus=loadedSettings.Warning;
             ConfigNeedsAttention=location.Warning!=null||loadedSettings.Warning!=null;
             Ui.ApplyTheme(Settings.Theme); SystemEvents.UserPreferenceChanged+=SystemPreferenceChanged; Ocr=new OcrService(); hotkeys=new HotkeyService(); RegisterHotkeys();
-            tray=new Forms.NotifyIcon{Icon=new System.Drawing.Icon(Path.Combine(AppContext.BaseDirectory,"jietutie.ico")),Text="截图贴 · 截图、标注，随手贴。",Visible=true};
+            tray=new Forms.NotifyIcon{Icon=new System.Drawing.Icon(Path.Combine(AppContext.BaseDirectory,"jietutie.ico")),Text="截图钉 · 截图、标注，随手贴。",Visible=true};
             var menu=new Forms.ContextMenuStrip();
             menu.Items.Add("区域 / 窗口截图",null,(_,_)=>Dispatcher.InvokeAsync(()=>Capture("region")));
             menu.Items.Add("当前显示器截图",null,(_,_)=>Dispatcher.InvokeAsync(()=>Capture("monitor")));
@@ -87,8 +88,9 @@ public sealed class App : Application
             menu.Items.Add("贴出剪贴板图片",null,(_,_)=>Dispatcher.Invoke(PinClipboard));
             menu.Items.Add("隐藏 / 显示全部贴图",null,(_,_)=>Dispatcher.Invoke(TogglePins));
             menu.Items.Add("找回屏幕外贴图",null,(_,_)=>Dispatcher.Invoke(()=>{foreach(var p in Pins)p.EnsureVisible();}));
-            menu.Items.Add("打开截图贴",null,(_,_)=>Dispatcher.Invoke(ShowHome));
-            menu.Items.Add("退出截图贴",null,(_,_)=>Dispatcher.Invoke(Quit)); tray.ContextMenuStrip=menu;tray.DoubleClick+=(_,_)=>Dispatcher.Invoke(ShowHome);
+            menu.Items.Add("截图挂架",null,(_,_)=>Dispatcher.Invoke(ToggleCaptureShelf));
+            menu.Items.Add("打开截图钉",null,(_,_)=>Dispatcher.Invoke(ShowHome));
+            menu.Items.Add("退出截图钉",null,(_,_)=>Dispatcher.Invoke(Quit)); tray.ContextMenuStrip=menu;tray.DoubleClick+=(_,_)=>Dispatcher.Invoke(ShowHome);
             ShowHome();
             if(args.Length>0 && File.Exists(args[0]))Import(args[0]);
         }catch(Exception ex){Ui.Error(ex);Shutdown(1);}
@@ -121,28 +123,50 @@ public sealed class App : Application
         ConfigNeedsAttention=configLocationWarning!=null;
         RegisterHotkeys();
     }
-    public void ShowHome(){if(home==null){home=new HomeWindow();home.Closed+=(_,_)=>home=null;}home.Show();home.WindowState=WindowState.Normal;home.Activate();}
+    private bool CaptureOwnsDesktop => capturing || Windows.OfType<ScrollWindow>().Any();
+    public void ShowHome(){if(CaptureOwnsDesktop)return;if(home==null){home=new HomeWindow();home.Closed+=(_,_)=>home=null;}home.Show();home.WindowState=WindowState.Normal;home.Activate();}
+    internal void ToggleCaptureShelf()
+    {
+        if (CaptureOwnsDesktop) return;
+        if (captureShelf != null)
+        {
+            captureShelf.Close();
+            return;
+        }
+        var shelf = new CaptureShelfWindow(this);
+        captureShelf = shelf;
+        shelf.Closed += (_, _) => captureShelf = null;
+        shelf.Show();
+    }
+
     public async void Capture(string mode)
     {
-        if(capturing)return;if(Windows.OfType<ScrollWindow>().Any()){Notice("请先完成或取消当前长截图。");return;}capturing=true;
+        if(capturing||Windows.OfType<ScrollWindow>().Any())return;capturing=true;
         Window[] visible=Windows.Cast<Window>().Where(w=>w.IsVisible).ToArray();
-        CaptureResult? result=null;
+        CaptureResult? result=null;IntPtr[] handles=[];bool cloaked=false;
         try
         {
-            foreach(var w in visible)w.Hide();await Task.Delay(160);
+            if(visible.Length>0)
+            {
+                // Cloak first: it removes the app's windows from the next frame without the hide animation; fall back to hiding when DWM refuses.
+                handles=visible.Select(w=>new System.Windows.Interop.WindowInteropHelper(w).Handle).ToArray();
+                cloaked=handles.All(h=>DesktopCapture.SetCloaked(h,true));
+                if(cloaked)DesktopCapture.WaitForComposition();
+                else{foreach(var h in handles)DesktopCapture.SetCloaked(h,false);foreach(var w in visible)w.Hide();await Task.Delay(160);}
+            }
             result=mode switch {"desktop"=>DesktopCapture.CaptureDesktop(),"monitor"=>DesktopCapture.CaptureCurrentMonitor(),_=>await CaptureOverlay.CaptureAsync(mode!="scroll",CanAdmitNew)};
         }
         catch(Exception ex){Ui.Error(ex);}
-        finally{foreach(var w in visible)if(w.IsLoaded)Ui.ShowWithoutActivation(w);capturing=false;}
+        finally{if(cloaked)foreach(var h in handles)DesktopCapture.SetCloaked(h,false);else foreach(var w in visible)if(w.IsLoaded)Ui.ShowWithoutActivation(w);capturing=false;}
         if(result==null)return;
         if(mode=="scroll"||result.Action==CaptureAction.Scroll)new ScrollWindow(result).Show();else if(result.Action==CaptureAction.Pin)Pin(result.Document??new CaptureDocument(result.Image,"截图"));else if(result.Action==CaptureAction.Edit)Edit(result.Document??new CaptureDocument(result.Image,"截图"));else Remember(result.Document??new CaptureDocument(result.Image,"截图"));
     }
     public void Import(string? path=null)
     {
-        try{if(path==null){var d=new Microsoft.Win32.OpenFileDialog{Filter="图片|*.png;*.jpg;*.jpeg",Title="导入图片进行标注"};if(d.ShowDialog()!=true)return;path=d.FileName;}Edit(new CaptureDocument(ImageIO.Import(path),"导入"));}catch(Exception ex){Ui.Error(ex);}
+        try{if(path==null){var d=new Microsoft.Win32.OpenFileDialog{DefaultDirectory=Ui.ImageFolder,Filter="图片|*.png;*.jpg;*.jpeg",Title="导入图片进行标注"};if(PinWindow.LoweredWhile(()=>d.ShowDialog())!=true)return;path=d.FileName;}Edit(new CaptureDocument(ImageIO.Import(path),"导入"));}catch(Exception ex){Ui.Error(ex);}
     }
     public void Paste(){try{var image=ClipboardService.TryGetImage();if(image==null){Notice("剪贴板中没有图片");return;}Edit(new CaptureDocument(image,"剪贴板"));}catch(Exception ex){Ui.Error(ex);}}
-    public void PinClipboard(){try{var image=ClipboardService.TryGetImage();if(image==null){Notice("剪贴板中没有图片");return;}Pin(new CaptureDocument(image,"剪贴板"));}catch(Exception ex){Ui.Error(ex);}}
+    public void PinClipboard(){if(CaptureOwnsDesktop)return;try{var image=ClipboardService.TryGetImage();if(image==null){Notice("剪贴板中没有图片");return;}Pin(new CaptureDocument(image,"剪贴板"));}catch(Exception ex){Ui.Error(ex);}}
     public bool Edit(CaptureDocument doc){var existing=editors.FirstOrDefault(e=>e.Document==doc);if(existing!=null){existing.Show();existing.Activate();return true;}if(!Admit(doc))return false;var w=new EditorWindow(doc);editors.Add(w);w.Closed+=(_,_)=>{editors.Remove(w);Prune();};w.Show();Remember(doc);return true;}
     public bool Pin(CaptureDocument doc){if(!Admit(doc))return false;var p=new PinWindow(doc);Pins.Add(p);p.Closed+=(_,_)=>{Pins.Remove(p);Prune();};p.Show();Remember(doc);return true;}
     private bool CanAdmitNew(long bytes)=>editors.Select(e=>e.Document).Concat(Pins.Select(p=>p.Document)).Distinct().Sum(d=>(long)d.Width*d.Height*4)+bytes<=512L*1024*1024;
@@ -150,8 +174,8 @@ public sealed class App : Application
     private void Remember(CaptureDocument doc){History.Remove(doc);History.Insert(0,doc);Prune();}
     private void Prune(){while(History.Count>10||History.Sum(d=>(long)d.Width*d.Height*4)>256L*1024*1024)History.RemoveAt(History.Count-1);HistoryChanged?.Invoke();}
     public void ClearHistory(){History.Clear();HistoryChanged?.Invoke();Notice("会话记录已清空。正在查看的图片仍保留；关闭后释放。");}
-    public void TogglePins(){bool any=Pins.Any(p=>p.IsVisible);foreach(var p in Pins){if(any)p.Hide();else{p.EnsureVisible();p.Show();}}}
-    public void Notice(string text){if(tray!=null){tray.BalloonTipTitle="截图贴";tray.BalloonTipText=text;tray.ShowBalloonTip(3000);}}
+    public void TogglePins(){if(CaptureOwnsDesktop)return;bool any=Pins.Any(p=>p.IsVisible);foreach(var p in Pins){if(any)p.Hide();else{p.EnsureVisible();p.Show();}}}
+    public void Notice(string text){if(tray!=null){tray.BalloonTipTitle="截图钉";tray.BalloonTipText=text;tray.ShowBalloonTip(3000);}}
     public void Quit(){quitting=true;foreach(var w in Windows.Cast<Window>().ToArray())w.Close();History.Clear();Shutdown();}
     public bool Quitting=>quitting;
     private void SystemPreferenceChanged(object sender, UserPreferenceChangedEventArgs e){if(!Dispatcher.HasShutdownStarted)Dispatcher.BeginInvoke(()=>{if(Settings.Theme=="跟随系统")Ui.ApplyTheme(Settings.Theme);});}

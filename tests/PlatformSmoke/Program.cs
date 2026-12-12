@@ -18,6 +18,10 @@ using Microsoft.Win32;
 internal static partial class Program {
  [DllImport("user32.dll")] static extern int GetGuiResources(IntPtr process,int flags);
  [STAThread] static int Main(string[] args) {
+  if (args.SequenceEqual(new[] { "--clipboard-transfer-only" })) {
+   TestClipboardTransfer((value,name)=>{if(!value)throw new Exception(name);Console.WriteLine("PASS "+name);});
+   return 0;
+  }
   bool syntheticOnly;
   try{syntheticOnly=!TestScope.AllowsDesktop(args);}catch(ArgumentException ex){Console.Error.WriteLine(ex.Message);return 2;}
   Console.WriteLine(syntheticOnly?"MODE synthetic: no real desktop capture or global hotkey registration.":"MODE desktop: explicit real desktop capture and temporary hotkey registration.");
@@ -28,6 +32,7 @@ internal static partial class Program {
   Check(TestScope.AllowsDesktop(new[]{"--desktop"}),"desktop mode requires the explicit desktop flag (parser only)");
   Check(!TestScope.AllowsDesktop(new[]{"--render=E:\\Codex\\Temp\\synthetic.png"}),"rendering a synthetic fixture does not imply desktop access");
   foreach(var invalid in new[]{new[]{"--desktop","--synthetic"},new[]{"--synthetic","--desktop"},new[]{"--unknown"},new[]{"--render="}}){bool refused=false;try{TestScope.AllowsDesktop(invalid);}catch(ArgumentException){refused=true;}Check(refused,"reject invalid test mode before execution: "+string.Join(' ',invalid));}
+  TestClipboardTransfer(Check);
   int writes=0,delays=0;bool current=false;
   Check(!ClipboardService.RetryWriteAsync(()=>current,()=>{writes++;return ClipboardService.WriteOutcome.Written;},_=>{delays++;return Task.CompletedTask;}).GetAwaiter().GetResult()&&writes==0&&delays==0,"stale clipboard request never invokes a writer");
   current=true;writes=0;delays=0;

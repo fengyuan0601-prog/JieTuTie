@@ -4,9 +4,9 @@
 
 ## 目标与主依据
 
-- 产品中文名：截图贴。程序／命名空间建议：JieTuTie。系列命名遵循 docs/SERIES_NAMING_STANDARD.md，名称直白表达用途。
+- 产品中文名：截图钉（原名截图贴）。程序／命名空间建议：JieTuTie。系列命名遵循 docs/SERIES_NAMING_STANDARD.md，名称直白表达用途。
 - 主规格：docs/SOFTWARE_PLAN.md；公开源码的构建、支持范围和维护路线另见 docs/BUILD_OPEN_SOURCE.md、docs/RELEASE_STATUS.md 与 docs/ROADMAP.md。
-- 图标：assets/icons/jietutie.ico。
+- 图标：assets/icons/jietuding/jietuding.ico。
 - 交付真实 Windows 桌面程序。工程已包含实现源码和本地测试候选，原始交接规划与资产保留为开发输入；阶段是否通过以对应构建的实际证据为准。
 - 官方全部功能免费、无广告、无捆绑、无账号；核心操作在本地完成。
 - PixPin 是体验参考，不能据此声称可以复用其代码或专有资源。

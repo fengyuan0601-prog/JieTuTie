@@ -29,6 +29,8 @@ internal static class NativeMethods
     [DllImport("user32.dll")] internal static extern bool GetWindowRect(IntPtr window, out RECT rect);
     [DllImport("dwmapi.dll")] internal static extern int DwmGetWindowAttribute(IntPtr window, uint attribute, out RECT rect, int size);
     [DllImport("dwmapi.dll", EntryPoint="DwmGetWindowAttribute")] internal static extern int DwmGetCloaked(IntPtr window, uint attribute, out int value, int size);
+    [DllImport("dwmapi.dll")] internal static extern int DwmSetWindowAttribute(IntPtr window, uint attribute, ref int value, int size);
+    [DllImport("dwmapi.dll")] internal static extern int DwmFlush();
     [DllImport("user32.dll")] internal static extern bool EnumWindows(EnumWindowsProc callback, IntPtr data);
     [DllImport("user32.dll")] internal static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] internal static extern bool IsIconic(IntPtr window);

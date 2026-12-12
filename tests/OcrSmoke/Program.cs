@@ -60,9 +60,16 @@ internal static partial class Program
             cancelled.Cancel();
             try { ocr.RecognizeAsync(image, 44, cancelled.Token).GetAwaiter().GetResult(); throw new Exception("Cancellation ignored"); }
             catch (OperationCanceledException) { Check(true, "Cancellation"); }
+            // A fixed 30 ms delay raced a warm engine on the small sample (VM acceptance build, 2 of 5 runs).
+            // Cancel at a quarter of a measured uncancelled run on a busier sample so the token always lands mid-inference.
+            var busy = BusySample();
+            var baselineClock = Stopwatch.StartNew();
+            ocr.RecognizeAsync(busy, 45, CancellationToken.None).GetAwaiter().GetResult();
+            double baselineMs = baselineClock.Elapsed.TotalMilliseconds;
+            Check(baselineMs >= 40, "Running-cancellation sample keeps real inference busy long enough to cancel mid-run", $"{baselineMs:F0} ms");
             using var runningCancellation = new CancellationTokenSource();
-            var running = ocr.RecognizeAsync(image, 45, runningCancellation.Token);
-            runningCancellation.CancelAfter(30);
+            var running = ocr.RecognizeAsync(busy, 45, runningCancellation.Token);
+            runningCancellation.CancelAfter(TimeSpan.FromMilliseconds(Math.Max(5, baselineMs / 4)));
             try { running.GetAwaiter().GetResult(); throw new Exception("Running cancellation ignored"); }
             catch (OperationCanceledException) { Check(true, "Cancellation during real inference"); }
             var gate = (SemaphoreSlim)typeof(OcrService).GetField("_gate", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(ocr)!;
@@ -124,6 +131,17 @@ internal static partial class Program
             if (redact) dc.DrawRectangle(Brushes.Black, null, new Rect(20, 205, 950, 90));
         }
         var bitmap = new RenderTargetBitmap(1000, 360, 96, 96, PixelFormats.Pbgra32);
+        bitmap.Render(visual); bitmap.Freeze(); return bitmap;
+    }
+    private static BitmapSource BusySample()
+    {
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawRectangle(Brushes.White, null, new Rect(0, 0, 1600, 1200));
+            for (int row = 0; row < 12; row++) Text(dc, $"第{row + 1}行 中文识别测试 JieTuTie OCR {row:D2}", 40, 30 + row * 95);
+        }
+        var bitmap = new RenderTargetBitmap(1600, 1200, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(visual); bitmap.Freeze(); return bitmap;
     }
     private static void Text(DrawingContext dc, string text, double x, double y) => dc.DrawText(new FormattedText(text, CultureInfo.GetCultureInfo("zh-CN"), FlowDirection.LeftToRight, new Typeface("Microsoft YaHei"), 40, Brushes.Black, 1), new Point(x, y));

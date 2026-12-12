@@ -36,12 +36,12 @@ internal static partial class Program
                 var states=new[]{("default",((SolidColorBrush)button.Background).Color),("hover",Resource(box,"ButtonHover")),("pressed",Resource(box,"ButtonPressed"))};
                 Check(states.All(s=>foreground.A==255&&s.Item2.A==255&&Ratio(foreground,s.Item2)>=4.5),theme+" "+item.name+" button text exceeds 4.5 in default, hover and pressed palettes");
                 Color focus=Resource(box,"ButtonFocus");
-                Check(states.All(s=>Ratio(focus,s.Item2)>=3),theme+" "+item.name+" focus border exceeds 3 against each configured button fill");
-                foreach(var state in states)buttonRatios.Add(new{button=item.name,state=state.Item1,foreground=foreground.ToString(),background=state.Item2.ToString(),textRatio=Ratio(foreground,state.Item2),focusRatio=Ratio(focus,state.Item2)});
+                var surroundings=new[]{Resource(plain,"Page"),Resource(plain,"Card")};Check(surroundings.All(c=>Ratio(focus,c)>=3),theme+" "+item.name+" outer focus ring exceeds 3 against the page and card behind it (VM Q13)");
+                foreach(var state in states)buttonRatios.Add(new{button=item.name,state=state.Item1,foreground=foreground.ToString(),background=state.Item2.ToString(),textRatio=Ratio(foreground,state.Item2),focusRatio=surroundings.Min(c=>Ratio(focus,c))});
             }
             var triggers=plain.Template.Triggers.OfType<Trigger>().ToArray();
             bool BackgroundTrigger(DependencyProperty property,string resource)=>triggers.Any(t=>t.Property==property&&Equals(t.Value,true)&&t.Setters.OfType<Setter>().Any(s=>s.TargetName=="Box"&&s.Property==Border.BackgroundProperty&&s.Value is DynamicResourceExtension d&&Equals(d.ResourceKey,resource)));
-            bool focusTrigger=triggers.Any(t=>t.Property==UIElement.IsKeyboardFocusedProperty&&Equals(t.Value,true)&&t.Setters.OfType<Setter>().Any(s=>s.Property==Border.BorderBrushProperty&&s.Value is DynamicResourceExtension d&&Equals(d.ResourceKey,"ButtonFocus"))&&t.Setters.OfType<Setter>().Any(s=>s.Property==Border.BorderThicknessProperty&&s.Value is Thickness thickness&&thickness.Left>=2));
+            var ring=(Border)plain.Template.FindName("FocusRing",plain);bool focusTrigger=ring!=null&&ring.BorderThickness.Left>=2&&ring.Margin.Left<0&&plain.FocusVisualStyle==null&&triggers.Any(t=>t.Property==UIElement.IsKeyboardFocusedProperty&&Equals(t.Value,true)&&t.Setters.OfType<Setter>().Any(s=>s.TargetName=="FocusRing"&&s.Property==UIElement.VisibilityProperty&&Equals(s.Value,Visibility.Visible)));
             Check(BackgroundTrigger(UIElement.IsMouseOverProperty,"ButtonHover")&&BackgroundTrigger(Button.IsPressedProperty,"ButtonPressed")&&focusTrigger&&!triggers.Where(t=>!(t.Property==UIElement.IsEnabledProperty&&Equals(t.Value,false))).SelectMany(t=>t.Setters.OfType<Setter>()).Any(s=>s.Property==UIElement.OpacityProperty),theme+" template changes state fills and focus border without fading active text");
             samples.Add(new{theme,body=textRatios,buttons=buttonRatios});host.Children.Clear();
         }

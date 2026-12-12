@@ -36,6 +36,29 @@ internal static partial class Program
                 Check(!Field<bool>(tiny,"closed")&&tiny.Document.Revision==0,"Pin save exception preserves the document and offers retry");
                 BitmapSource? saved=null;Set(tiny,"WriteImage",(Action<BitmapSource,string>)((image,_)=>saved=image));Invoke(tiny,"Save");
                 Check(saved?.PixelWidth==1&&saved.PixelHeight==1&&!Field<bool>(tiny,"closed"),"Pin save retry supplies original pixels and keeps the pin");
+                var pinMenu=tiny.ContextMenu;var separator=pinMenu.Items.OfType<Separator>().First();var selector=pinMenu.ItemContainerStyleSelector;
+                pinMenu.ApplyTemplate();pinMenu.Measure(new Size(400,800));pinMenu.Arrange(new Rect(pinMenu.DesiredSize));
+                Check(pinMenu.ItemContainerStyle==null&&selector?.SelectStyle(separator,separator)==null&&selector!.SelectStyle(locked,locked)?.TargetType==typeof(MenuItem),"Pin menu styles menu items without applying a MenuItem style to separators (VM Q2 right-click error)");
+                var pinViewport=Field<ScrollViewer>(tiny,"viewport");pinViewport.ApplyTemplate();
+                var bar=new System.Windows.Controls.Primitives.ScrollBar();var barHost=new Grid();barHost.Children.Add(bar);
+                Check(!PinWindow.IsOwnControlPress(Field<Image>(tiny,"image"))&&!PinWindow.IsOwnControlPress(pinViewport)&&PinWindow.IsOwnControlPress(bar)&&PinWindow.IsOwnControlPress(new Button()),"Pin presses on the image drag the pin while its own scrollbars and buttons keep their presses (VM Q3)");
+                var topmostDuringDialog=PinWindow.LoweredWhile(()=>tiny.Topmost);Check(tiny.Topmost&&!topmostDuringDialog,"Pins give up topmost only while an app file dialog is open, then regain it (VM Q6)");
+                using var probe=new HwndSource(new HwndSourceParameters("JieTuTie cloak probe"){WindowStyle=unchecked((int)0x80000000)});var pinHandle=probe.Handle;var cloakedNow=JieTuTie.Platform.DesktopCapture.SetCloaked(pinHandle,true)&&JieTuTie.Platform.DesktopCapture.IsCloaked(pinHandle);var restored=JieTuTie.Platform.DesktopCapture.SetCloaked(pinHandle,false)&&!JieTuTie.Platform.DesktopCapture.IsCloaked(pinHandle);
+                Check(cloakedNow&&restored,"Own windows can be cloaked out of desktop captures and shown again (VM Q9)");
+                var zoomed=new PinWindow(new CaptureDocument(Image(520,211),"自制测试"));Set(zoomed,"scale",1.21);Invoke(zoomed,"ResizePin");LayoutPinViewport(zoomed,zoomed.Width,zoomed.Height);var zoomView=Field<ScrollViewer>(zoomed,"viewport");var zoomGrid=Field<Grid>(zoomed,"imageGrid");
+                Check(zoomGrid.Width==Math.Round(zoomGrid.Width)&&zoomView.ComputedHorizontalScrollBarVisibility==Visibility.Collapsed&&zoomView.ComputedVerticalScrollBarVisibility==Visibility.Collapsed,"A wheel-zoomed pin that fits on screen snaps to whole pixels and shows no scrollbars (VM Q11)");
+                LayoutPinViewport(zoomed,300,150);Check(zoomView.ComputedHorizontalScrollBarVisibility==Visibility.Visible&&zoomView.ComputedVerticalScrollBarVisibility==Visibility.Visible,"A pin viewport smaller than its image still scrolls");zoomed.Close();
+                var probeField=typeof(OcrService).GetField("RuntimeProbe",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static)!;var realProbe=probeField.GetValue(null);
+                try{probeField.SetValue(null,(Func<string,bool>)(name=>name!="msvcp140.dll"));using var noRuntime=new OcrService();Check(!noRuntime.IsAvailable&&noRuntime.AvailabilityError==OcrService.MissingRuntimeMessage,"OCR reports the missing Visual C++ runtime instead of claiming it is ready (VM Q10)");}
+                finally{probeField.SetValue(null,realProbe);}
+                var vcLock=System.Text.Json.JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"..","..","..","..","..","src","JieTuTie.App","NativeRuntime","vcruntime.lock.json")));Check(vcLock.RootElement.GetProperty("files").EnumerateArray().All(f=>{var local=Path.Combine(AppContext.BaseDirectory,f.GetProperty("name").GetString()!);if(!File.Exists(local))return false;using var stream=File.OpenRead(local);return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(stream))==f.GetProperty("sha256").GetString();}),"The locked app-local VC++ runtime files sit beside the app output with their recorded hashes (VM Q10)");
+                var uiType=typeof(App).Assembly.GetType("JieTuTie.Ui")!;var applyTitle=uiType.GetMethod("ApplyTitleBar",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static)!;var readAttribute=typeof(App).Assembly.GetType("JieTuTie.Platform.NativeMethods")!.GetMethod("DwmGetCloaked",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static)!;
+                int Caption(IntPtr h){var args=new object[]{h,20u,0,sizeof(int)};readAttribute.Invoke(null,args);return (int)args[2];}
+                var captionProbe=new Window();var captionHandle=new WindowInteropHelper(captionProbe).EnsureHandle();
+                try{uiType.GetMethod("ApplyTheme")!.Invoke(null,new object[]{"深色"});bool dark=(bool)applyTitle.Invoke(null,new object[]{captionProbe})!&&Caption(captionHandle)==1;uiType.GetMethod("ApplyTheme")!.Invoke(null,new object[]{"浅色"});bool light=(bool)applyTitle.Invoke(null,new object[]{captionProbe})!&&Caption(captionHandle)==0;
+                    Check(dark&&light,"The native caption follows the dark and light app themes (VM Q14)");}
+                finally{captionProbe.Close();}
+                using(var withRuntime=new OcrService())Check(withRuntime.IsAvailable,"The real runtime probe finds the Visual C++ runtime the build ships beside onnxruntime.dll");
                 Check(new WindowInteropHelper(tiny).Handle==IntPtr.Zero&&!tiny.ContextMenu.IsOpen,"Pin view and menu checks never create a native window or open a popup");
             }
             finally{tiny.Close();}

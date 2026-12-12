@@ -16,3 +16,4 @@ models/** -text
 licenses/** -text
 LICENSE -text
 LICENSE-ASSETS.txt -text
+*.dll binary

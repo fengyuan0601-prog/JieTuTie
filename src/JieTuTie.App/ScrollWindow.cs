@@ -35,7 +35,7 @@ public sealed partial class ScrollWindow:Window
     public ScrollWindow(CaptureResult first)
     {
         SaveImage=SaveConfirmedImage;
-        Ui.StyleWindow(this);Title="截图贴 · 纵向长截图";Width=440;Height=640;MinWidth=380;MinHeight=450;ResizeMode=ResizeMode.CanResize;Topmost=true;ShowActivated=false;bounds=first.Bounds;stitcher=new ScrollStitcher(first.Image);
+        Ui.StyleWindow(this);Title="截图钉 · 纵向长截图";Width=440;Height=640;MinWidth=380;MinHeight=450;ResizeMode=ResizeMode.CanResize;Topmost=true;ShowActivated=false;bounds=first.Bounds;stitcher=new ScrollStitcher(first.Image);
         hidden=Application.Current.Windows.Cast<Window>().Where(w=>w!=this&&w.IsVisible).ToArray();foreach(var w in hidden)w.Hide();
         var mon=DesktopCapture.GetCurrentMonitor();
         SourceInitialized+=(_,_)=>DesktopCapture.PlaceWindowPhysical(this,Math.Max(mon.WorkArea.X,mon.WorkArea.X+mon.WorkArea.Width-(int)Math.Ceiling(Width*mon.ScaleX)-24),mon.WorkArea.Y+(int)Math.Ceiling(20*mon.ScaleY));
@@ -44,12 +44,50 @@ public sealed partial class ScrollWindow:Window
         BuildPreview=()=>stitcher.CreatePreview(720,720,previewRecent?stitcher.FrameHeight:0);var previewFrame=CreatePreviewFrame();Grid.SetRow(previewFrame,1);p.Children.Add(previewFrame);
         var info=new StackPanel();dimensions=Ui.Text($"{stitcher.Width} × {stitcher.Height} 像素 · 已确认",13);dimensions.FontWeight=FontWeights.SemiBold;info.Children.Add(dimensions);status=Ui.Text("已保留首帧。点击开始，然后回到原窗口手动向下滚动。",13,true);info.Children.Add(new ScrollViewer{Content=status,MaxHeight=48,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});var infoFrame=new Border{Child=info,Padding=new Thickness(12,8,12,8),CornerRadius=new CornerRadius(8)};infoFrame.SetResourceReference(Border.BackgroundProperty,"Card");Grid.SetRow(infoFrame,2);p.Children.Add(infoFrame);
         outputActions=new Grid{Margin=new Thickness(-3,10,-3,-3)};outputActions.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});outputActions.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});outputActions.ColumnDefinitions.Add(new ColumnDefinition());outputActions.ColumnDefinitions.Add(new ColumnDefinition());Grid.SetRow(outputActions,3);p.Children.Add(outputActions);
-        pause=Ui.Button("开始采集",()=>{if(finishing||closed)return;paused=!paused;if(pause!=null)pause.Content=paused?"继续采集":"暂停采集";if(paused){timer.Stop();activeSample?.Cancel();status.Text="采集已暂停，确认部分已保留。";}else{timer.Start();status.Text="正在采集，请回到原窗口缓慢向下滚动。";}});outputActions.Children.Add(pause);
+        pause=Ui.Button("开始采集",async()=>await ToggleCaptureAsync());outputActions.Children.Add(pause);
         finish=Ui.Button("完成并编辑",async()=>await FinishAsync(),"停止采集，进入编辑器裁剪、标注和保存",primary:true);Grid.SetColumn(finish,1);outputActions.Children.Add(finish);
         save=Ui.Button("保存确认部分…",async()=>await SaveAsync(),"暂停采集，将已确认图像直接保存；采集窗继续保留");Grid.SetRow(save,1);outputActions.Children.Add(save);
         var cancel=Ui.Button("取消",Close);Grid.SetRow(cancel,1);Grid.SetColumn(cancel,1);outputActions.Children.Add(cancel);Content=p;timer.Tick+=Sample;Closed+=(_,_)=>{closed=true;activeSample?.Cancel();timer.Stop();foreach(var w in hidden)if(w.IsLoaded)Ui.ShowWithoutActivation(w);};
         RefreshPreview();
     }
+    private async Task ToggleCaptureAsync()
+    {
+        if (finishing || closed || !pause.IsEnabled) return;
+        if (paused)
+        {
+            paused = false;
+            pause.Content = "暂停采集";
+            status.Text = "正在采集，请回到原窗口缓慢向下滚动。";
+            timer.Start();
+            return;
+        }
+
+        paused = true;
+        timer.Stop();
+        pause.Content = "继续采集";
+        pause.IsEnabled = false;
+        finish.IsEnabled = false;
+        save.IsEnabled = false;
+        status.Text = "正在暂停，等待当前采样结束…";
+        try
+        {
+            activeSample?.Cancel();
+            if (sampleCompletion is { } pending) await pending.Task;
+            if (!closed && status.Text.StartsWith("正在暂停", StringComparison.Ordinal))
+                status.Text = "采集已暂停，确认部分已保留。";
+        }
+        finally
+        {
+            if (!closed)
+            {
+                pause.IsEnabled = true;
+                finish.IsEnabled = true;
+                save.IsEnabled = true;
+                UpdatePreviewActions();
+            }
+        }
+    }
+
     private Task FinishAsync()=>OutputAsync(false);
     private Task SaveAsync()=>OutputAsync(true);
     private async Task OutputAsync(bool saveOnly)
@@ -78,8 +116,8 @@ public sealed partial class ScrollWindow:Window
     }
     private bool SaveConfirmedImage(BitmapSource image)
     {
-        var dialog=new Microsoft.Win32.SaveFileDialog{Title="保存长截图已确认部分",Filter="PNG 图像|*.png|JPEG 图像|*.jpg",DefaultExt=".png",FileName="截图贴-长截图-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".png",OverwritePrompt=true};
-        if(dialog.ShowDialog(this)!=true)return false;
+        var dialog=new Microsoft.Win32.SaveFileDialog{DefaultDirectory=Ui.ImageFolder,Title="保存长截图已确认部分",Filter="PNG 图像|*.png|JPEG 图像|*.jpg",DefaultExt=".png",FileName="截图钉-长截图-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".png",OverwritePrompt=true};
+        if(PinWindow.LoweredWhile(()=>dialog.ShowDialog(this))!=true)return false;
         ImageIO.Save(image,dialog.FileName);return true;
     }
     private async void Sample(object? s,EventArgs e)

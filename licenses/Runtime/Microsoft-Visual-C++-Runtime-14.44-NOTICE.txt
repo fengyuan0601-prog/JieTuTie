@@ -1,0 +1,16 @@
+Microsoft Visual C++ 2015-2022 Runtime (x64) 14.44.35211 - app-local files
+
+Files: msvcp140.dll, msvcp140_1.dll, vcruntime140.dll, vcruntime140_1.dll
+Copyright (c) Microsoft Corporation. All rights reserved.
+
+These files are distributed unmodified, beside onnxruntime.dll, so that offline text
+recognition works on Windows installations without the Visual C++ Redistributable.
+They were taken from VC\Redist\MSVC\14.44.35112\x64\Microsoft.VC143.CRT of Visual Studio
+Community 2022 17.14.46 and are redistributed under the Distributable Code terms of the
+Visual Studio license:
+
+  License terms:        https://visualstudio.microsoft.com/license-terms/vs2022-ga-community/
+  Redistributable list: https://learn.microsoft.com/en-us/visualstudio/releases/2022/redistribution
+
+They are not covered by the GPL-3.0-or-later license of JieTuTie's own code. Their
+SHA-256 values are recorded in src/JieTuTie.App/NativeRuntime/vcruntime.lock.json.

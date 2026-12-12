@@ -39,6 +39,7 @@ internal static partial class Program
             if(args.Contains("--pin-input-only")){TestPinInputState();Console.WriteLine($"PASS: {Results.Count} own pin input-state checks; no physical input or editor window.");return 0;}
             if(args.Contains("--home-shortcuts-only")){TestHomeShortcutLayout(app);Console.WriteLine($"PASS: {Results.Count} own home shortcut-layout checks; no native input or registration.");return 0;}
             if(args.Contains("--editor-delete-only")){TestEditorUnavailableDelete();TestEditorTextCancellation();Console.WriteLine($"PASS: {Results.Count} own pending-text delete/cancel checks; no native input or clipboard.");return 0;}
+            if(args.Contains("--overlay-drag-keys-only")){TestOverlayDragKeys();return 0;}
             if(args.Contains("--overlay-history-only")){TestOverlayHistoryActions();Console.WriteLine($"PASS: {Results.Count} own overlay history/draft checks; no native input or clipboard.");return 0;}
             var homeRenderOnly=args.FirstOrDefault(a=>a.StartsWith("--home-render-only=",StringComparison.Ordinal));if(homeRenderOnly!=null){RenderHomeEvidence(app,Path.GetFullPath(homeRenderOnly.Substring("--home-render-only=".Length)),false);return 0;}
             var pinInputResource=args.FirstOrDefault(a=>a.StartsWith("--pin-input-resource-only=",StringComparison.Ordinal));if(pinInputResource!=null){RunPinInputResource(Path.GetFullPath(pinInputResource.Substring("--pin-input-resource-only=".Length)));return 0;}
@@ -100,6 +101,7 @@ internal static partial class Program
             TestEditorOcrCopy(app);
             TestPinViewport();
             TestScrollPreview();
+            TestCaptureShelf(app);
             TestScrollRetryFeedback();
             TestEditorInvalidation();
             TestEditorGestureRecovery();
@@ -110,6 +112,7 @@ internal static partial class Program
             TestInlineTextCard();
             TestInlineTextCancellation();
             TestOverlayHistoryActions();
+            TestOverlayDragKeys();
             TestOverlayGestureRecovery();
             TestEditorOcrLifecycle(app);
             TestCropRedactions();
@@ -340,6 +343,16 @@ internal static partial class Program
             Check(doc.Annotations.Count == CaptureDocument.MaxAnnotations && doc.Annotations.Last().Start == new Point(0, 0), "Existing editor objects remain editable at the annotation limit");
         }
         finally { editor.Close(); }
+        var textEditorWindow = new EditorWindow(new CaptureDocument(Image(200, 150), "合成测试"));
+        try
+        {
+            var surface = FieldOrNull(textEditorWindow, "surface")!;
+            Set(textEditorWindow, "tool", "文字");
+            var press = new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left) { RoutedEvent = UIElement.MouseLeftButtonDownEvent };
+            Invoke(surface, "Down", surface, press);
+            Check(press.Handled && FieldOrNull(textEditorWindow, "editingText") is TextBox, "Text-tool press opens the draft and stays handled so the image viewport cannot take its keyboard focus (VM Q5)");
+        }
+        finally { textEditorWindow.Close(); }
     }
 
     private static ScrollWindow SyntheticLongCapture()

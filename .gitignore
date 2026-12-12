@@ -72,3 +72,4 @@
 .env
 .env.*
 settings-location.json
+!/docs/PORTABLE_README.md

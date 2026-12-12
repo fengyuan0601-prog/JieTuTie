@@ -118,6 +118,14 @@ public static class DesktopCapture
         }, IntPtr.Zero);
         return windows;
     }
+    // Cloaking drops the app's own windows from the very next composed frame; a plain Hide() still plays the close animation, which leaked them into full-desktop captures (VM Q9).
+    public static bool SetCloaked(IntPtr window, bool cloaked)
+    {
+        int value = cloaked ? 1 : 0;
+        try { return window != IntPtr.Zero && NativeMethods.DwmSetWindowAttribute(window, 13, ref value, sizeof(int)) == 0; } catch (DllNotFoundException) { return false; }
+    }
+    public static bool IsCloaked(IntPtr window) => NativeMethods.DwmGetCloaked(window, 14, out int cloaked, sizeof(int)) == 0 && cloaked != 0;
+    public static void WaitForComposition(int frames = 2) { for (int i = 0; i < frames; i++) if (NativeMethods.DwmFlush() != 0) break; }
     internal static Int32Rect? GetWindowBounds(IntPtr window, Int32Rect? desktop = null)
     {
         if (window == IntPtr.Zero || !NativeMethods.IsWindowVisible(window) || NativeMethods.IsIconic(window)) return null;

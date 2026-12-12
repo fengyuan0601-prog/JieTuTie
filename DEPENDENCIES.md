@@ -12,6 +12,7 @@
 | SkiaSharp / Win32 native assets | 3.119.1 | OCR 图像处理 | MIT 及 Skia 第三方声明 |
 | System.Numerics.Tensors | 9.0.0 | OCR 传递依赖；运行时实际文件以发布包清单为准 | MIT 及第三方声明 |
 | PP-OCRv5 mobile 检测/中文识别、方向分类、字典 | RapidOCR v3.10.0 注册表固定文件 | 本地模型；每个文件的 URL、大小、SHA-256 见 models/models.lock.json | Apache-2.0，PaddleOCR / RapidOCR 原文保留 |
+| Microsoft Visual C++ Runtime（x64，应用本地） | 14.44.35211 | `onnxruntime.dll` 依赖的 msvcp140、msvcp140_1、vcruntime140、vcruntime140_1；取自 Visual Studio Community 2022 17.14.46 的 `VC\Redist\MSVC\14.44.35112\x64\Microsoft.VC143.CRT`，未修改；SHA-256 见 `src/JieTuTie.App/NativeRuntime/vcruntime.lock.json` | Visual Studio 许可的可分发代码条款；`licenses/Runtime/Microsoft-Visual-C++-Runtime-14.44-NOTICE.txt` |
 | NSIS | 3.04 | 仅构建安装器；zlib 压缩路径 | `licenses/NSIS-3.04-COPYING.txt` |
 | 截图贴图标及原规划文档 | 用户交接包，2026-10-28 | assets/icons；原始校验表保留 docs/HANDOFF_CHECKSUMS.sha256 | CC0-1.0，详见 LICENSE-ASSETS.txt |
 

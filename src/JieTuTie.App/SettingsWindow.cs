@@ -29,7 +29,7 @@ public sealed class SettingsWindow:Window
     public SettingsWindow(bool? initialStartupState=null)
     {
         ChooseConfigPath=ChooseLocation;
-        Ui.StyleWindow(this);Title="截图贴 · 设置";Width=560;Height=780;MinWidth=460;MinHeight=500;ResizeMode=ResizeMode.CanResize;
+        Ui.StyleWindow(this);Title="截图钉 · 设置";Width=560;Height=780;MinWidth=460;MinHeight=500;ResizeMode=ResizeMode.CanResize;
         selectedPath=App.Instance.ConfigPath;
         var body=new StackPanel{Margin=new Thickness(24,0,24,16)};
         var header=new StackPanel{Margin=new Thickness(24,22,24,0)};var heading=Ui.Text("按你的习惯使用",23);heading.FontWeight=FontWeights.SemiBold;header.Children.Add(heading);header.Children.Add(Ui.Text("调整外观、快捷键和本机保存位置。",13,true));
@@ -41,7 +41,7 @@ public sealed class SettingsWindow:Window
         AddShortcut(shortcuts,"toggle","隐藏 / 显示贴图快捷键",App.Instance.Settings.ToggleKey);
         body.Children.Add(SectionCard(shortcuts));
         var storage=new StackPanel();storage.Children.Add(SectionTitle("启动与存储"));
-        startupChoice=new CheckBox{Content="登录 Windows 时启动截图贴",IsChecked=initialStartupState??CreateStartup().IsEnabled,Margin=new Thickness(0,10,0,14)};KeyboardNavigation.SetTabIndex(startupChoice,4);storage.Children.Add(startupChoice);
+        startupChoice=new CheckBox{Content="登录 Windows 时启动截图钉",IsChecked=initialStartupState??CreateStartup().IsEnabled,Margin=new Thickness(0,10,0,14)};KeyboardNavigation.SetTabIndex(startupChoice,4);storage.Children.Add(startupChoice);
         storage.Children.Add(Ui.Text("设置保存位置",13));locationText=Ui.Text(selectedPath,12,true);storage.Children.Add(new ScrollViewer{Content=locationText,MaxHeight=70,VerticalScrollBarVisibility=ScrollBarVisibility.Auto});
         var choose=Ui.Button("选择设置文件位置…",SelectLocation);KeyboardNavigation.SetTabIndex(choose,5);choose.HorizontalAlignment=HorizontalAlignment.Left;choose.Margin=new Thickness(0,8,0,4);storage.Children.Add(choose);
         rememberLocation=new CheckBox{Content="记住新位置（需程序目录可写）",IsChecked=true,IsEnabled=false,Margin=new Thickness(0,6,0,6)};KeyboardNavigation.SetTabIndex(rememberLocation,6);storage.Children.Add(rememberLocation);
@@ -105,12 +105,12 @@ public sealed class SettingsWindow:Window
         }
         catch(Exception ex){SetFeedback("设置未保存："+ex.Message,true);return;}
         finally{saving=false;save.IsEnabled=true;cancel.IsEnabled=true;}
-        try{Ui.ApplyTheme(result.Value!.Theme);}catch(Exception){SetFeedback("设置已保存，外观刷新未完成。重新打开截图贴后生效。",true);return;}
+        try{Ui.ApplyTheme(result.Value!.Theme);}catch(Exception){SetFeedback("设置已保存，外观刷新未完成。重新打开截图钉后生效。",true);return;}
         Close();Saved?.Invoke();
     }
     private string? ChooseLocation()
     {
-        var dialog=new Microsoft.Win32.SaveFileDialog{Title="选择设置保存位置",Filter="JSON 设置|*.json",DefaultExt=".json",FileName="settings.json",OverwritePrompt=true};return dialog.ShowDialog(this)==true?dialog.FileName:null;
+        var dialog=new Microsoft.Win32.SaveFileDialog{Title="选择设置保存位置",Filter="JSON 设置|*.json",DefaultExt=".json",FileName="settings.json",OverwritePrompt=true};return PinWindow.LoweredWhile(()=>dialog.ShowDialog(this))==true?dialog.FileName:null;
     }
     private static StartupRegistration CreateStartup()=>new(Environment.ProcessPath??throw new InvalidOperationException("无法获取程序路径。"));
     private static void CommitChanges(Settings draft,string path,bool remember,bool startup)

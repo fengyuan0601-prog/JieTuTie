@@ -29,7 +29,23 @@ internal static partial class Program
                 var appended=stitch.TryAppend(Frame(60));Invoke(window,"ApplySampleResult",appended);Check(appended==AppendResult.Appended&&Field<TextBlock>(window,"dimensions").Text.Contains("260")&&((BitmapSource)Field<Image>(window,"preview").Source).PixelHeight==260,theme+" confirmed append updates overview dimensions through the own result controller");
                 Field<Button>(window,"previewMode").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Check(Field<bool>(window,"previewRecent")&&PixelsOf((BitmapSource)Field<Image>(window,"preview").Source).SequenceEqual(data.Skip(width*60*4).Take(width*200*4))&&FieldOrNull(stitch,"_composite")==null,theme+" recent-region view uses trailing confirmed pixels without full materialization");
                 BitmapSource? saved=null;Set(window,"SaveImage",(Func<BitmapSource,bool>)(image=>{saved=image;return true;}));AwaitInProcess(InvokeTask(window,"SaveAsync"));Check(saved?.PixelHeight==260&&PixelsOf(saved).SequenceEqual(data.Take(width*260*4))&&Field<bool>(window,"previewRecent"),theme+" saving from recent view still supplies the full confirmed image");
-                Set(window,"paused",true);Field<TextBlock>(window,"status").Text="采集已暂停，确认部分已保留。";appended=stitch.TryAppend(Frame(120));Invoke(window,"CompleteSampleResult",appended,true);Check(Field<bool>(window,"paused")&&Field<TextBlock>(window,"status").Text=="采集已暂停，确认部分已保留。"&&Field<TextBlock>(window,"dimensions").Text.Contains("320")&&PixelsOf((BitmapSource)Field<Image>(window,"preview").Source).SequenceEqual(data.Skip(width*120*4).Take(width*200*4)),theme+" a just-confirmed frame synchronizes after pause without restarting capture or erasing pause feedback");
+                Set(window,"paused",false);
+                var pendingPauseSample=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                Set(window,"sampleCompletion",pendingPauseSample);
+                var pauseButton=Field<Button>(window,"pause");
+                var statusText=Field<TextBlock>(window,"status");
+                var pausing=InvokeTask(window,"ToggleCaptureAsync");
+                Check(Field<bool>(window,"paused")&&!pauseButton.IsEnabled&&
+                    statusText.Text.Contains("正在暂停")&&Field<TextBlock>(window,"dimensions").Text.Contains("260"),
+                    theme+" pending sample keeps the UI in a transitional pause state");
+                appended=stitch.TryAppend(Frame(120));
+                Invoke(window,"CompleteSampleResult",appended,true);
+                pendingPauseSample.SetResult();
+                AwaitInProcess(pausing);
+                Check(Field<bool>(window,"paused")&&pauseButton.IsEnabled&&statusText.Text.Contains("采集已暂停")&&
+                    Field<TextBlock>(window,"dimensions").Text.Contains("320")&&
+                    PixelsOf((BitmapSource)Field<Image>(window,"preview").Source).SequenceEqual(data.Skip(width*120*4).Take(width*200*4)),
+                    theme+" pause completes with the final confirmed pixels and a stable displayed height");
                 Set(window,"BuildPreview",(Func<BitmapSource>)(()=>throw new OutOfMemoryException("Self-authored preview failure")));appended=stitch.TryAppend(Frame(180));Invoke(window,"ApplySampleResult",appended);Check(Field<Image>(window,"preview").Source==null&&Field<bool>(window,"paused")&&Field<Button>(window,"retryPreview").Visibility==Visibility.Visible&&Field<TextBlock>(window,"status").Text.Contains("仍保留"),theme+" failed preview drops the old bitmap, pauses and preserves the newly confirmed data");
                 AwaitInProcess(InvokeTask(window,"SaveAsync"));Check(saved?.PixelHeight==380&&PixelsOf(saved).SequenceEqual(data.Take(width*380*4))&&!Field<bool>(window,"closed"),theme+" preview failure still permits saving every confirmed pixel without a native chooser");
                 Set(window,"BuildPreview",(Func<BitmapSource>)(()=>stitch.CreatePreview(720,720,Field<bool>(window,"previewRecent")?stitch.FrameHeight:0)));Field<Button>(window,"retryPreview").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Check(PixelsOf((BitmapSource)Field<Image>(window,"preview").Source).SequenceEqual(data.Skip(width*180*4).Take(width*200*4))&&Field<Button>(window,"retryPreview").Visibility==Visibility.Collapsed,theme+" retry reconstructs the latest trailing region instead of an old snapshot");

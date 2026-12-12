@@ -29,7 +29,7 @@ Core 先检查环境、以锁定依赖构建应用，再运行核心和合成平
 
 用 IDE 打开 src/JieTuTie.App/JieTuTie.App.csproj。实际运行会创建窗口并注册托盘/快捷键，使用共享桌面前先安排好实测时段。
 
-发行脚本 scripts/build.ps1 使用测试、锁定还原、自包含发布和可选 NSIS 打包。当前源码默认版本为 .50。待验收包从选定的 Git 文件构建，工作日志、历史桌面证据和现有发行包留在维护工作区。需要新发行时为实际改动指定新的版本号。
+发行脚本 scripts/build.ps1 使用测试、锁定还原、自包含发布和可选 NSIS 打包。构建时用 -Version 指定明确的版本。待验收包从选定的 Git 文件构建，工作日志、历史桌面证据和现有发行包留在维护工作区。需要新发行时为实际改动指定新的版本号。
 
 ```powershell
 # 只在需要新发行时，填入实际新版本号；不是本次开源检查命令。
@@ -43,3 +43,19 @@ Core 先检查环境、以锁定依赖构建应用，再运行核心和合成平
 .github/workflows/background-checks.yml 只提供 workflow_dispatch，使用维护者预先配置的 self-hosted / Windows / X64 / jietutie-e 专用 runner。仓库及 runner 工作目录必须都在 E:，SDK 已安装。它不安装 runner、不注册服务、不自动执行外部 PR，也不运行桌面或安装验收。
 
 工作流尚未在远程执行。它的成功只证明该次后台检查范围；正式发布仍按 RELEASE_STATUS.md 的实际验收条件。
+
+### 正式发行准备
+
+使用 PowerShell 7 从项目根目录构建预期使用正式版本号的验收件。
+
+```powershell
+./scripts/build.ps1 -Version 1.0.0 -PrepareFormal
+```
+
+该入口使用锁定依赖并运行后台检查，生成本地便携包、源码包和安装器，核对安装器版本及便携文件哈希。结果和 SHA-256 清单写入同一个 E 盘构建暂存目录，具体路径见脚本输出。BUILD_INFO.json 将此阶段标识为 release-candidate。发行候选仍需按对应二进制和实际机器配置完成 M0–M4。后台构建和同机重建不能替代最终实机放行。准备入口没有自动复制到 dist、公开发布或执行安装器的操作。
+
+### 放行前核对实机记录
+
+完成实机验收后，运行 verify-formal-acceptance.ps1，参数 Artifacts 指向准备入口生成的 artifacts 目录，Acceptance 指向实机 JSON 记录。记录包含数字 version、以三个发版文件名为键的 artifacts SHA-256 字典、configurations 数组。每组配置包含 os（Windows 11 x64）、build（实际构建号）、resolution（例如 1920x1080）、scale（例如 125%），以及 milestones。milestones 的 M0 到 M4 分别记录 status 和 evidence，实测通过后填 passed，并在 evidence 指向对应实机记录。证据应能让维护者复查测试环境、步骤和结果。
+
+核对脚本只读检查版本、包内发行候选状态、配置、记录完整性和三件产物的哈希。它不会运行安装器、生成实机证据或对外发布。实机证据须由实际操作者记录和核实。

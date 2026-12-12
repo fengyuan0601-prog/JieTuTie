@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
@@ -55,8 +56,19 @@ public sealed class OcrService : IDisposable
     public OcrService(string? modelDirectory = null)
     {
         _directory = modelDirectory ?? Path.Combine(AppContext.BaseDirectory, "models", "ch-v5");
-        AvailabilityError = ValidateModels();
+        AvailabilityError = ValidateModels() ?? ValidateRuntime();
     }
+
+    public const string MissingRuntimeMessage = "缺少 Microsoft Visual C++ 运行库，离线文字识别暂不可用。请重新解压完整离线包或重新安装截图钉；截图和标注仍可使用。";
+    // onnxruntime.dll links the Visual C++ runtime dynamically; a clean Windows has none (VM Q10). Probe the small runtime DLLs
+    // at startup instead of the 16 MB engine, so the home page never reports OCR as ready when inference cannot load.
+    internal static readonly string[] RuntimeLibraries = { "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll", "msvcp140_1.dll" };
+    internal static Func<string, bool> RuntimeProbe = name =>
+    {
+        if (!NativeLibrary.TryLoad(name, typeof(OcrService).Assembly, DllImportSearchPath.ApplicationDirectory | DllImportSearchPath.System32, out var handle)) return false;
+        NativeLibrary.Free(handle); return true;
+    };
+    internal static string? ValidateRuntime() => RuntimeLibraries.All(name => RuntimeProbe(name)) ? null : MissingRuntimeMessage;
 
     private string? ValidateModels()
     {
@@ -168,7 +180,7 @@ public sealed class OcrService : IDisposable
                 if (_engine is null)
                 {
                     // Recheck immediately before loading; corrupt files fail safely.
-                    AvailabilityError = ValidateModels();
+                    AvailabilityError = ValidateModels() ?? ValidateRuntime();
                     if (AvailabilityError is not null) throw new InvalidOperationException(AvailabilityError);
                     var engine = new RapidOcr();
                     try
@@ -177,6 +189,11 @@ public sealed class OcrService : IDisposable
                             Path.Combine(_directory, Files[1].Name), Path.Combine(_directory, Files[2].Name),
                             Path.Combine(_directory, Files[3].Name), numThread: Math.Clamp(Environment.ProcessorCount / 2, 1, 4));
                         _engine = engine;
+                    }
+                    catch (Exception ex) when (ex is TypeInitializationException or DllNotFoundException or BadImageFormatException)
+                    {
+                        engine.Dispose(); AvailabilityError = MissingRuntimeMessage;
+                        throw new InvalidOperationException(MissingRuntimeMessage, ex);
                     }
                     catch { engine.Dispose(); throw; }
                 }

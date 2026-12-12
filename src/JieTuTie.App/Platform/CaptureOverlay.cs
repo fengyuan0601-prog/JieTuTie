@@ -110,20 +110,44 @@ public static partial class CaptureOverlay
             Message="当前拖动已取消，可继续操作。";Refresh();
         }
         internal void Key(KeyEventArgs e)
+            => HandleKey(e, Keyboard.Modifiers, Keyboard.FocusedElement);
+
+        internal void HandleKey(KeyEventArgs e, ModifierKeys modifiers, IInputElement? focused)
         {
-            if (Done || Busy) return;
-            if (Keyboard.FocusedElement is TextBox) return;
-            if(!CommitTextEditors()){e.Handled=true;return;}
-            if (Dragging && (e.Key == System.Windows.Input.Key.Enter || ((Keyboard.Modifiers & ModifierKeys.Control) != 0 && (e.Key == System.Windows.Input.Key.C || e.Key == System.Windows.Input.Key.S || e.Key == System.Windows.Input.Key.T)))) { e.Handled=true; Message="请先松开鼠标完成当前标注，再复制、保存或贴图。"; Refresh(); return; }
-            if (Document != null && Dragging && e.Key == System.Windows.Input.Key.Escape) { e.Handled=true;CancelGesture();foreach(var window in Windows)if(window.IsMouseCaptured)window.ReleaseMouseCapture();return; }
+            if (Done || Busy || focused is TextBox) return;
+            bool control = (modifiers & ModifierKeys.Control) != 0;
+            if (Dragging)
+            {
+                if (e.Key == System.Windows.Input.Key.Escape && Document != null)
+                {
+                    e.Handled = true;
+                    CancelGesture();
+                    foreach (var window in Windows)
+                        if (window.IsMouseCaptured) window.ReleaseMouseCapture();
+                    return;
+                }
+
+                if (e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Delete or
+                    System.Windows.Input.Key.Left or System.Windows.Input.Key.Right or
+                    System.Windows.Input.Key.Up or System.Windows.Input.Key.Down ||
+                    (control && e.Key is (System.Windows.Input.Key.C or System.Windows.Input.Key.S or
+                        System.Windows.Input.Key.T or System.Windows.Input.Key.Z or System.Windows.Input.Key.Y)))
+                {
+                    e.Handled = true;
+                    Message = "请先完成当前拖动，或按 Esc 取消。";
+                    Refresh();
+                    return;
+                }
+            }
+            if (!CommitTextEditors()) { e.Handled = true; return; }
             if (Document != null && e.Key == System.Windows.Input.Key.Escape && Tool != "选择") { e.Handled = true; SetTool("选择"); return; }
             if (e.Key == System.Windows.Input.Key.Escape) { e.Handled = true; Finish(false); return; }
-            if (e.Key == System.Windows.Input.Key.Enter && Keyboard.FocusedElement is not Button) { e.Handled = true; if (ShowActions && HasSelection) _ = CopyAsync(); else if (!ShowActions) RequestScroll(); return; }
-            if (ShowActions && e.Key == System.Windows.Input.Key.C && (Keyboard.Modifiers & ModifierKeys.Control) != 0) { e.Handled = true; _ = CopyAsync(); return; }
-            if (ShowActions && e.Key == System.Windows.Input.Key.T && (Keyboard.Modifiers & ModifierKeys.Control) != 0 && HasSelection) { e.Handled = true; RequestPin(); return; }
-            if (ShowActions && e.Key == System.Windows.Input.Key.S && (Keyboard.Modifiers & ModifierKeys.Control) != 0 && HasSelection) { e.Handled = true; (Window.GetWindow(e.OriginalSource as DependencyObject) as OverlayWindow ?? Windows.FirstOrDefault())?.SaveSelection(); return; }
-            if (Document != null && (Keyboard.Modifiers & ModifierKeys.Control) != 0 && e.Key == System.Windows.Input.Key.Z) { e.Handled = true; Document.Undo(); Selected = null; Refresh(); return; }
-            if (Document != null && (Keyboard.Modifiers & ModifierKeys.Control) != 0 && e.Key == System.Windows.Input.Key.Y) { e.Handled = true; Document.Redo(); Selected = null; Refresh(); return; }
+            if (e.Key == System.Windows.Input.Key.Enter && focused is not Button) { e.Handled = true; if (ShowActions && HasSelection) _ = CopyAsync(); else if (!ShowActions) RequestScroll(); return; }
+            if (ShowActions && e.Key == System.Windows.Input.Key.C && control) { e.Handled = true; _ = CopyAsync(); return; }
+            if (ShowActions && e.Key == System.Windows.Input.Key.T && control && HasSelection) { e.Handled = true; RequestPin(); return; }
+            if (ShowActions && e.Key == System.Windows.Input.Key.S && control && HasSelection) { e.Handled = true; (Window.GetWindow(e.OriginalSource as DependencyObject) as OverlayWindow ?? Windows.FirstOrDefault())?.SaveSelection(); return; }
+            if (Document != null && control && e.Key == System.Windows.Input.Key.Z) { e.Handled = true; Document.Undo(); Selected = null; Refresh(); return; }
+            if (Document != null && control && e.Key == System.Windows.Input.Key.Y) { e.Handled = true; Document.Redo(); Selected = null; Refresh(); return; }
             if (Document != null && e.Key == System.Windows.Input.Key.Delete && Selected != null) { e.Handled = true; Document.Delete(Selected.Id); Selected = null; Refresh(); return; }
             if (Document != null) return;
             int dx = e.Key == System.Windows.Input.Key.Left ? -1 : e.Key == System.Windows.Input.Key.Right ? 1 : 0;
@@ -131,7 +155,7 @@ public static partial class CaptureOverlay
             if (dx == 0 && dy == 0 || Selection.Width <= 0) return;
             HasSelection = true; e.Handled = true;
             var r = Selection;
-            if ((Keyboard.Modifiers & ModifierKeys.Shift) != 0)
+            if ((modifiers & ModifierKeys.Shift) != 0)
                 Selection = new(r.X, r.Y, Math.Clamp(r.Width + dx, 1, Frame.Bounds.X + Frame.Bounds.Width - r.X), Math.Clamp(r.Height + dy, 1, Frame.Bounds.Y + Frame.Bounds.Height - r.Y));
             else
                 Selection = new(Math.Clamp(r.X + dx, Frame.Bounds.X, Frame.Bounds.X + Frame.Bounds.Width - r.Width), Math.Clamp(r.Y + dy, Frame.Bounds.Y, Frame.Bounds.Y + Frame.Bounds.Height - r.Height), r.Width, r.Height);
@@ -236,7 +260,7 @@ public static partial class CaptureOverlay
                 var document=Document;long revision=document?.Revision??0;
                 bool Current()=>!Done&&!DisplayChangedWhileBusy&&ReferenceEquals(Document,document)&&(document?.Revision??0)==revision;
                 if (await CopyImage(result.Image,Current)) Finish(true, null, CaptureAction.Copied, result);
-                else Message = "剪贴板暂时被占用，选区仍保留。请重试或进入标注后保存。";
+                else Message = "未能复制到剪贴板，选区仍保留。请重试或进入标注后保存。";
             }
             catch (Exception ex) { Message = "复制失败：" + ex.Message; }
             finally { Busy = false; if (!Done && DisplayChangedWhileBusy) Finish(false, new InvalidOperationException("显示器布局已改变，请重新截图。")); else if (!Done) Refresh(); }
@@ -299,7 +323,7 @@ public static partial class CaptureOverlay
             WindowStyle = WindowStyle.None; ResizeMode = ResizeMode.NoResize; ShowInTaskbar = false; Topmost = true;
             WindowStartupLocation = WindowStartupLocation.Manual; Left = monitor.Bounds.X / monitor.ScaleX; Top = monitor.Bounds.Y / monitor.ScaleY;
             Width = monitor.Bounds.Width / monitor.ScaleX; Height = monitor.Bounds.Height / monitor.ScaleY;
-            Background = Brushes.Black; Cursor = Cursors.Cross; Title = "截图贴 · 选择区域"; Focusable = true;
+            Background = Brushes.Black; Cursor = Cursors.Cross; Title = "截图钉 · 选择区域"; Focusable = true;
             var image = new CroppedBitmap(session.Frame.Image, new Int32Rect(monitor.Bounds.X - session.Frame.Bounds.X, monitor.Bounds.Y - session.Frame.Bounds.Y, monitor.Bounds.Width, monitor.Bounds.Height)); image.Freeze();
             Surface = new OverlaySurface(session, monitor, image);
             buttons = new WrapPanel { Orientation = Orientation.Horizontal };
@@ -385,7 +409,7 @@ public static partial class CaptureOverlay
         internal bool ShowsToolbar=>toolbar.Visibility==Visibility.Visible;
         private string? ChooseSelectionPath()
         {
-            var dialog=new Microsoft.Win32.SaveFileDialog { Title="另存为图像", Filter="PNG 图像|*.png|JPEG 图像|*.jpg", DefaultExt=".png", FileName="截图贴-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".png", OverwritePrompt=true };
+            var dialog=new Microsoft.Win32.SaveFileDialog { DefaultDirectory=Ui.ImageFolder, Title="另存为图像", Filter="PNG 图像|*.png|JPEG 图像|*.jpg", DefaultExt=".png", FileName="截图钉-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".png", OverwritePrompt=true };
             return dialog.ShowDialog(this)==true?dialog.FileName:null;
         }
         internal void SaveSelection()

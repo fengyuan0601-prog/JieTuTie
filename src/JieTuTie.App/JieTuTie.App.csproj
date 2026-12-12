@@ -3,15 +3,19 @@
     <OutputType>WinExe</OutputType><TargetFramework>net10.0-windows</TargetFramework>
     <UseWPF>true</UseWPF><UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable><ImplicitUsings>disable</ImplicitUsings>
-    <ApplicationIcon>..\..\assets\icons\jietutie.ico</ApplicationIcon>
+    <Product>截图钉</Product><AssemblyTitle>截图钉</AssemblyTitle>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <ApplicationIcon>..\..\assets\icons\jietuding\jietuding.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest><Version>0.6.0</Version>
     <AssemblyName>JieTuTie</AssemblyName><RootNamespace>JieTuTie</RootNamespace>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <Platforms>x64</Platforms><PlatformTarget>x64</PlatformTarget>
   </PropertyGroup>
-  <ItemGroup><Content Include="..\..\assets\icons\jietutie.ico" Link="jietutie.ico" CopyToOutputDirectory="PreserveNewest"/><Content Include="..\..\assets\icons\png\jietutie-128.png" Link="jietutie.png" CopyToOutputDirectory="PreserveNewest"/></ItemGroup>
+  <ItemGroup><Content Include="..\..\assets\icons\jietuding\jietuding.ico" Link="jietutie.ico" CopyToOutputDirectory="PreserveNewest"/><Content Include="..\..\assets\icons\jietuding\jietuding-128.png" Link="jietutie.png" CopyToOutputDirectory="PreserveNewest"/></ItemGroup>
   <ItemGroup>
     <PackageReference Include="RapidOcrNet" Version="[4.2.0]" ExcludeAssets="build" />
+    <!-- App-local VC++ runtime for onnxruntime.dll (VM Q10); hashes and license in NativeRuntime\vcruntime.lock.json. -->
+    <Content Include="NativeRuntime\x64\*.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <Content Include="..\..\models\ch-v5\*" Link="models\ch-v5\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

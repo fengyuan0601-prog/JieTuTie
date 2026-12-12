@@ -19,24 +19,24 @@ public sealed class HomeWindow:Window
     private readonly Button clearHistory;
     public HomeWindow()
     {
-        Ui.StyleWindow(this);Title="截图贴 · 截图、标注，随手贴。";Width=890;Height=750;MinWidth=640;MinHeight=560;WindowStartupLocation=WindowStartupLocation.CenterScreen;
+        Ui.StyleWindow(this);Title="截图钉 · 截图、标注，随手贴。";Width=890;Height=750;MinWidth=640;MinHeight=560;WindowStartupLocation=WindowStartupLocation.CenterScreen;
         Icon=BitmapFrame.Create(new Uri(Path.Combine(AppContext.BaseDirectory,"jietutie.ico")));
         AllowDrop=true;Drop+=(_,e)=>{if(e.Data.GetData(DataFormats.FileDrop) is string[] files&&files.Length>0)App.Instance.Import(files[0]);};
         PreviewKeyDown+=(_,e)=>{if(e.Key==Key.V&&Keyboard.Modifiers==ModifierKeys.Control){App.Instance.Paste();e.Handled=true;}};
         var body=new StackPanel{Margin=new Thickness(32,26,32,24)};
         var top=new DockPanel();var settings=Ui.Button("设置",OpenSettings,"主题与全局快捷键");DockPanel.SetDock(settings,Dock.Right);top.Children.Add(settings);
         var logo=new Image{Source=new BitmapImage(new Uri(Path.Combine(AppContext.BaseDirectory,"jietutie.png"))),Width=44,Height=44,Margin=new Thickness(0,0,12,0)};DockPanel.SetDock(logo,Dock.Left);top.Children.Add(logo);
-        var name=new StackPanel();name.Children.Add(Ui.Text("截图贴",23));name.Children.Add(Ui.Text("截图 · 标注 · 桌面参考",12,true));top.Children.Add(name);body.Children.Add(top);
+        var name=new StackPanel();name.Children.Add(Ui.Text("截图钉",23));name.Children.Add(Ui.Text("截图 · 标注 · 桌面参考",12,true));top.Children.Add(name);body.Children.Add(top);
         body.Children.Add(new Border{Height=24});body.Children.Add(Ui.Text("把屏幕上的灵感，留在手边。",28));body.Children.Add(Ui.Text("截取需要的信息，标注清楚，随手贴到桌面。",14,true));
         if(App.Instance.ConfigNeedsAttention&&!string.IsNullOrWhiteSpace(App.Instance.ConfigStatus))body.Children.Add(CreateConfigurationWarning(App.Instance.ConfigStatus));
         var actions=new Grid{Margin=new Thickness(-5,16,-5,8)};Grid.SetIsSharedSizeScope(actions,true);for(int i=0;i<3;i++)actions.ColumnDefinitions.Add(new ColumnDefinition());
         AddAction(actions,0,"开始截图","区域 · 可见窗口",App.Instance.Settings.CaptureKey,()=>App.Instance.Capture("region"),true);
         AddAction(actions,1,"导入图片","PNG · JPEG · 拖入图片","或 Ctrl+V 粘贴",()=>App.Instance.Import());
         AddAction(actions,2,"贴出图片","把剪贴板图片贴到桌面",App.Instance.Settings.PinKey,App.Instance.PinClipboard);body.Children.Add(actions);
-        var more=new WrapPanel{Margin=new Thickness(0,0,0,10)};more.Children.Add(Ui.Button("当前显示器",()=>App.Instance.Capture("monitor")));more.Children.Add(Ui.Button("全桌面",()=>App.Instance.Capture("desktop")));more.Children.Add(Ui.Button("纵向长截图",()=>App.Instance.Capture("scroll"),"选定静态滚动区域后手动向下滚动"));more.Children.Add(Ui.Button("隐藏 / 显示贴图",App.Instance.TogglePins));body.Children.Add(more);
+        var more=new WrapPanel{Margin=new Thickness(0,0,0,10)};more.Children.Add(Ui.Button("当前显示器",()=>App.Instance.Capture("monitor")));more.Children.Add(Ui.Button("全桌面",()=>App.Instance.Capture("desktop")));more.Children.Add(Ui.Button("纵向长截图",()=>App.Instance.Capture("scroll"),"选定静态滚动区域后手动向下滚动"));more.Children.Add(Ui.Button("隐藏 / 显示贴图",App.Instance.TogglePins));more.Children.Add(Ui.Button("截图挂架",App.Instance.ToggleCaptureShelf,"在屏幕上沿查看并复用本次截图"));body.Children.Add(more);
         var state=new StackPanel();var local=Ui.Text("本地处理 · 无需登录 · 全部功能免费",14);local.FontWeight=FontWeights.SemiBold;state.Children.Add(local);state.Children.Add(Ui.Text(App.Instance.Ocr.IsAvailable?"中英文离线文字识别已就绪":"OCR 模型未就绪："+App.Instance.Ocr.AvailabilityError,12,true));if(!string.IsNullOrWhiteSpace(App.Instance.HotkeyStatus))state.Children.Add(Ui.Text(App.Instance.HotkeyStatus,12,true));if(!App.Instance.ConfigNeedsAttention&&!string.IsNullOrWhiteSpace(App.Instance.ConfigStatus))state.Children.Add(Ui.Text(App.Instance.ConfigStatus,12,true));var stateCard=Ui.Card(state);stateCard.Padding=new Thickness(18,12,18,12);body.Children.Add(stateCard);
         var h=new DockPanel{Margin=new Thickness(0,16,0,4)};clearHistory=Ui.Button("清空记录",()=>{if(App.Instance.History.Count>0)App.Instance.ClearHistory();});ToolTipService.SetShowOnDisabled(clearHistory,true);DockPanel.SetDock(clearHistory,Dock.Right);h.Children.Add(clearHistory);var sessionTitle=new StackPanel();sessionTitle.Children.Add(Ui.Text("本次会话",18));sessionTitle.Children.Add(Ui.Text("最多 10 张 / 256 MiB，退出后释放。",12,true));h.Children.Add(sessionTitle);body.Children.Add(h);body.Children.Add(history);
-        body.Children.Add(Ui.Text("一念开物 · IDEORIN    /    v"+App.DisplayVersion+" 测试版 · GPL-3.0-or-later",11,true));
+        body.Children.Add(Ui.Text("一念开物 · IDEORIN    /    v"+App.DisplayVersion+(App.DisplayVersion.Contains('-')?" 测试版":"")+" · GPL-3.0-or-later",11,true));
         body.Children.Add(Ui.Text("关闭后驻留托盘；从托盘菜单退出。截图默认只保留在内存。",11,true));
         Content=new ScrollViewer{Content=body,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};RefreshHistory();App.Instance.HistoryChanged+=RefreshHistory;Closed+=(_,_)=>{App.Instance.HistoryChanged-=RefreshHistory;foreach(var item in historyItems.Values)item.Dispose();historyItems.Clear();};
     }

@@ -31,7 +31,10 @@ public sealed partial class EditorWindow
         textEditHint=Ui.Text("Enter 换行 · Esc 提交",12,true);textEditHint.Margin=new Thickness(0);Grid.SetRow(textEditHint,2);content.Children.Add(textEditHint);
         textEditError=Ui.Text("",12);textEditError.Margin=new Thickness(0);textEditError.SetResourceReference(TextBlock.ForegroundProperty,"Error");textEditError.Visibility=Visibility.Collapsed;Grid.SetRow(textEditError,2);content.Children.Add(textEditError);
         textEditor=new Border{Child=content,Padding=new Thickness(8),CornerRadius=new CornerRadius(10),BorderThickness=new Thickness(1.5)};textEditor.SetResourceReference(Border.BackgroundProperty,"Card");textEditor.SetResourceReference(Border.BorderBrushProperty,"Accent");
-        Panel.SetZIndex(textEditor,10);textEditor.Loaded+=(_,_)=>UpdateTextEditorLayout(true);canvas.Children.Add(textEditor);UpdateTextEditorLayout(true);editingText.Focus();editingText.SelectAll();SetStatus("输入文字（支持中文与换行）；点击“完成”或按 Esc 提交。图片缩放不影响输入字号。");
+        Panel.SetZIndex(textEditor,10);textEditor.Loaded+=(_,_)=>UpdateTextEditorLayout(true);canvas.Children.Add(textEditor);UpdateTextEditorLayout(true);editingText.Focus();editingText.SelectAll();
+        // The box is not loaded yet and the press that opened it may still reach the image viewport, which takes focus; focus again once input settles.
+        var box=editingText;Dispatcher.BeginInvoke(DispatcherPriority.Input,new Action(()=>{if(!closed&&editingText==box&&!box.IsKeyboardFocusWithin){box.Focus();box.SelectAll();}}));
+        SetStatus("输入文字（支持中文与换行）；点击“完成”或按 Esc 提交。图片缩放不影响输入字号。");
     }
 
     private void UpdateTextEditorLayout(bool reveal=false)

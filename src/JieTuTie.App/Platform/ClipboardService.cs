@@ -148,7 +148,7 @@ public static class ClipboardService
         catch{Array.Clear(dib);throw;}
     }
 
-    internal enum WriteOutcome{Busy,Failed,Written}
+    internal enum WriteOutcome{Busy,Failed,Written,Partial}
     // A later explicit copy supersedes older encoding/retries, including requests from another window.
     // Only an integer is retained globally; no document, image or text is held by this policy.
     internal static Func<bool> TrackLatestWrite(Func<bool> isCurrent)
@@ -175,10 +175,27 @@ public static class ClipboardService
         {
             if(!isCurrent())return false;
             var result=attemptWrite();
+            if (result == WriteOutcome.Partial)
+                throw new InvalidOperationException("剪贴板只收到部分图片格式。部分应用可能无法粘贴，请重试或另存为。");
             if(result!=WriteOutcome.Busy)return result==WriteOutcome.Written;
             await delay(45+attempt*20);
         }
         return false;
+    }
+
+    // Run only after the caller has opened and cleared the clipboard.
+    internal static WriteOutcome TransferFormats(IReadOnlyList<(uint Format, byte[] Bytes)> items,
+        IntPtr[] allocations, Func<uint, IntPtr, IntPtr> transfer)
+    {
+        int written = 0;
+        for (int i = 0; i < items.Count; i++)
+        {
+            if (transfer(items[i].Format, allocations[i]) == IntPtr.Zero) continue;
+            allocations[i] = IntPtr.Zero; // The receiving clipboard owns this handle.
+            written++;
+        }
+        if (written == 0) return WriteOutcome.Failed;
+        return written == items.Count ? WriteOutcome.Written : WriteOutcome.Partial;
     }
 
     private static async Task<bool> SetAsync(IReadOnlyList<(uint Format, byte[] Bytes)> items,Func<bool> isCurrent)
@@ -201,12 +218,7 @@ public static class ClipboardService
                 {
                     // Recheck after acquiring the clipboard, before removing any previous contents.
                     if(!isCurrent()||!NativeMethods.EmptyClipboard())return WriteOutcome.Failed;
-                    for (int i = 0; i < items.Count; i++)
-                    {
-                        if (NativeMethods.SetClipboardData(items[i].Format, allocations[i]) == IntPtr.Zero) return WriteOutcome.Failed;
-                        allocations[i] = IntPtr.Zero; // Ownership now belongs to Windows, never free a transferred handle.
-                    }
-                    return WriteOutcome.Written;
+                    return TransferFormats(items, allocations, NativeMethods.SetClipboardData);
                 }
                 finally { NativeMethods.CloseClipboard(); }
             },milliseconds=>Task.Delay(milliseconds));

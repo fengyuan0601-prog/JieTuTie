@@ -34,7 +34,7 @@ public sealed class StartupRegistration
         var existing = value as string;
         if (enabled)
         {
-            if (value != null && !Matches(existing, command)) throw new InvalidOperationException("另一个截图贴安装位置已设置开机启动，请先在该版本中关闭。");
+            if (value != null && !Matches(existing, command)) throw new InvalidOperationException("另一个截图钉安装位置已设置开机启动，请先在该版本中关闭。");
             key.SetValue(Name, command, RegistryValueKind.String);
         }
         else if (Matches(existing, command)) key.DeleteValue(Name, false);

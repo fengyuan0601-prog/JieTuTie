@@ -51,7 +51,7 @@ public sealed partial class EditorWindow:Window
     public EditorWindow(CaptureDocument document)
     {
         ChooseSavePath=ChooseOutputPath;
-        Ui.StyleWindow(this);Document=document;Title=$"截图贴 · 标注  {document.Width} × {document.Height}";Width=1150;Height=780;MinWidth=760;MinHeight=500;WindowStartupLocation=WindowStartupLocation.CenterScreen;
+        Ui.StyleWindow(this);Document=document;Title=$"截图钉 · 标注  {document.Width} × {document.Height}";Width=1150;Height=780;MinWidth=760;MinHeight=500;WindowStartupLocation=WindowStartupLocation.CenterScreen;
         Ui.Describe(ocrText,"识别结果","可编辑识别文字；图像变更后需要重新识别。");
         var root=new DockPanel{LastChildFill=true};Content=root;
         var top=new StackPanel{Margin=new Thickness(16,12,16,10)};DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);
@@ -168,12 +168,12 @@ public sealed partial class EditorWindow:Window
         InvalidateOcrCopy(true);UpdateOcrControls();
         copying=true;var content=(UIElement)Content;bool enabled=content.IsEnabled;content.IsEnabled=false;SetStatus("正在复制，请稍候…");
         long revision=Document.Revision;
-        try{if(await CopyImage(DocumentRenderer.Render(Document),()=>!closed&&Document.Revision==revision)){if(!closed)Close();}else if(!closed)SetStatus(Document.Revision==revision?"剪贴板暂时被占用，图像仍保留，请重试或另存为。":"图像已更改，本次旧图像未复制，请重试。");}
+        try{if(await CopyImage(DocumentRenderer.Render(Document),()=>!closed&&Document.Revision==revision)){if(!closed)Close();}else if(!closed)SetStatus(Document.Revision==revision?"未能复制到剪贴板，图像仍保留，请重试或另存为。":"图像已更改，本次旧图像未复制，请重试。");}
         catch(Exception ex){if(!closed)SetStatus("复制失败，图像与标注仍保留："+ex.Message);}
         finally{copying=false;if(!closed)content.IsEnabled=enabled;}
     }
     private void Pin(){if(!CanRunAction()||!CommitText())return;if(App.Instance.Pin(Document))Close();}
-    private string? ChooseOutputPath(){var dialog=new Microsoft.Win32.SaveFileDialog{Title="另存为图像",Filter="PNG 图像|*.png|JPEG 图像|*.jpg",DefaultExt=".png",FileName="截图贴-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".png",OverwritePrompt=true};return dialog.ShowDialog(this)==true?dialog.FileName:null;}
+    private string? ChooseOutputPath(){var dialog=new Microsoft.Win32.SaveFileDialog{DefaultDirectory=Ui.ImageFolder,Title="另存为图像",Filter="PNG 图像|*.png|JPEG 图像|*.jpg",DefaultExt=".png",FileName="截图钉-"+DateTime.Now.ToString("yyyyMMdd-HHmmss")+".png",OverwritePrompt=true};return PinWindow.LoweredWhile(()=>dialog.ShowDialog(this))==true?dialog.FileName:null;}
     private void Save()
     {
         if(!CanRunAction()||!CommitText())return;
@@ -227,7 +227,7 @@ internal sealed class EditorSurface:FrameworkElement
         {
             if(BeginSelection(start,e.ClickCount))return;
         }
-        else if(tool()=="文字"){editText(new Annotation{Kind=AnnotationKind.Text,Start=start,End=new Point(start.X+220,start.Y+60),Color=color(),FontSize=24});return;}
+        else if(tool()=="文字"){editText(new Annotation{Kind=AnnotationKind.Text,Start=start,End=new Point(start.X+220,start.Y+60),Color=color(),FontSize=24});e.Handled=true;return;}
         else if(tool()=="编号"){AddNumber(start);return;}
         dragging=true;if(tool()=="画笔")UpdateDraft(start);CaptureMouse();e.Handled=true;
     }

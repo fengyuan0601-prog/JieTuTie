@@ -43,11 +43,11 @@ public sealed partial class PinWindow:Window
     private CancellationTokenSource? cancellation;
     public PinWindow(CaptureDocument doc)
     {
-        ChooseSavePath=ChooseOutputPath;Document=doc;Title="截图贴 · 桌面贴图";WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;ShowInTaskbar=false;Topmost=true;ShowActivated=false;AllowsTransparency=true;Background=Brushes.Transparent;
+        ChooseSavePath=ChooseOutputPath;Document=doc;Title="截图钉 · 桌面贴图";WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;ShowInTaskbar=false;Topmost=true;ShowActivated=false;AllowsTransparency=true;Background=Brushes.Transparent;
         imageGrid.Children.Add(image);imageGrid.Children.Add(textOverlay);frame=CreatePreviewFrame();Content=frame;
         ToolTip="拖动移动 · 滚轮缩放 · 右键菜单 · 双击标注";
         Update();scale=Math.Min(1,Math.Min(600.0/Document.CropBounds.Width,500.0/Document.CropBounds.Height));ResizePin();
-        Loaded+=(_,_)=>{var cursor=DesktopCapture.GetCursorPosition();DesktopCapture.PlaceWindowPhysical(this,(int)cursor.X,(int)cursor.Y);EnsureVisible();};MouseLeftButtonDown+=Click;PreviewMouseWheel+=(_,e)=>{if(locked||previewFailed)return;scale=Math.Clamp(scale*(e.Delta>0?1.1:1/1.1),Math.Min(.05,500.0/Math.Max(Document.CropBounds.Width,Document.CropBounds.Height)),Math.Min(4,1800.0/Math.Max(Document.CropBounds.Width,Document.CropBounds.Height)));ResizePin();e.Handled=true;};
+        Loaded+=(_,_)=>{var cursor=DesktopCapture.GetCursorPosition();DesktopCapture.PlaceWindowPhysical(this,(int)cursor.X,(int)cursor.Y);EnsureVisible();};AddHandler(MouseLeftButtonDownEvent,new MouseButtonEventHandler(Click),true);PreviewMouseWheel+=(_,e)=>{if(locked||previewFailed)return;scale=Math.Clamp(scale*(e.Delta>0?1.1:1/1.1),Math.Min(.05,500.0/Math.Max(Document.CropBounds.Width,Document.CropBounds.Height)),Math.Min(4,1800.0/Math.Max(Document.CropBounds.Width,Document.CropBounds.Height)));ResizePin();e.Handled=true;};
         KeyDown+=OnKey;
         ContextMenu=Ui.PopupMenu();
         Menu("再次标注",()=>App.Instance.Edit(Document));Menu("复制图片",async()=>await CopyImageAsync());
@@ -65,7 +65,9 @@ public sealed partial class PinWindow:Window
     private void MenuSeparator()=>ContextMenu.Items.Add(Ui.PopupSeparator());
     private void UpdateMenus(){if(lockMenu!=null)lockMenu.IsChecked=locked;if(opacityMenu!=null)opacityMenu.IsChecked=Opacity<1;UpdateTextMenu();}
     private void Changed(object? s,EventArgs e){cancellation?.Cancel();StopSelecting();SetOcrFeedback("图像已更改，请重新识别文字。",false);Update();ResizePin();}
-    private void ResizePin(){imageGrid.Width=Document.CropBounds.Width*scale;imageGrid.Height=Document.CropBounds.Height*scale;var m=DesktopCapture.GetCurrentMonitor();double maxWidth=Math.Max(160,m.WorkArea.Width/m.ScaleX*.9),maxHeight=Math.Max(120,m.WorkArea.Height/m.ScaleY*.9);Width=Math.Min(Math.Max(previewFailed?320:64,imageGrid.Width+4+(imageGrid.Height>maxHeight?18:0)),maxWidth);Height=Math.Min(Math.Max(previewFailed?210:64,imageGrid.Height+4+(imageGrid.Width>maxWidth?18:0)),maxHeight);DrawLines();}
+    private void ResizePin(){var m=DesktopCapture.GetCurrentMonitor();double sx=m.ScaleX>0?m.ScaleX:1,sy=m.ScaleY>0?m.ScaleY:1;
+        // Snap the zoomed image to whole device pixels: a fractional size lost a sub-pixel to layout rounding, so a pin that fit on screen showed both scrollbars (VM Q11).
+        imageGrid.Width=Math.Max(1,Math.Round(Document.CropBounds.Width*scale*sx))/sx;imageGrid.Height=Math.Max(1,Math.Round(Document.CropBounds.Height*scale*sy))/sy;double maxWidth=Math.Max(160,m.WorkArea.Width/m.ScaleX*.9),maxHeight=Math.Max(120,m.WorkArea.Height/m.ScaleY*.9);Width=Math.Min(Math.Max(previewFailed?320:64,imageGrid.Width+4+(imageGrid.Height>maxHeight?18:0)),maxWidth);Height=Math.Min(Math.Max(previewFailed?210:64,imageGrid.Height+4+(imageGrid.Width>maxWidth?18:0)),maxHeight);DrawLines();}
     private void DisplaysChanged(object? s,EventArgs e)=>Dispatcher.BeginInvoke(EnsureVisible);
     public void EnsureVisible()
     {
@@ -75,8 +77,19 @@ public sealed partial class PinWindow:Window
         bool visible=monitors.Any(m=>Coordinates.HasUsableVisibleArea(pinBounds,new Rect(m.WorkArea.X,m.WorkArea.Y,m.WorkArea.Width,m.WorkArea.Height),m.ScaleX*96,m.ScaleY*96));
         if(!visible){var m=monitors.FirstOrDefault(m=>m.Primary)??monitors[0];var recovered=Coordinates.RecoveryOrigin(pinBounds,new Rect(m.WorkArea.X,m.WorkArea.Y,m.WorkArea.Width,m.WorkArea.Height),m.ScaleX*96,m.ScaleY*96);DesktopCapture.PlaceWindowPhysical(this,(int)Math.Round(recovered.X),(int)Math.Round(recovered.Y));}
     }
+    // Pins stay topmost, so they would cover the app's own file dialogs owned by ordinary windows; lower them while a dialog is open.
+    public static T LoweredWhile<T>(Func<T> show)
+    {
+        var pins=new System.Collections.Generic.List<Window>();
+        if(Application.Current!=null)foreach(Window w in Application.Current.Windows)if(w is PinWindow&&w.Topmost){w.Topmost=false;pins.Add(w);}
+        try{return show();}
+        finally{if(Application.Current!=null)foreach(Window w in Application.Current.Windows)if(pins.Contains(w))w.Topmost=true;}
+    }
+    // The image viewport is a ScrollViewer that marks presses handled when it takes focus, so the pin listens to handled presses too and leaves its own scrollbars and buttons alone.
+    public static bool IsOwnControlPress(object? source){for(var d=source as DependencyObject;d!=null;d=d is Visual||d is System.Windows.Media.Media3D.Visual3D?VisualTreeHelper.GetParent(d):LogicalTreeHelper.GetParent(d)){if(d is System.Windows.Controls.Primitives.ScrollBar||d is System.Windows.Controls.Primitives.ButtonBase||d is System.Windows.Controls.Primitives.TextBoxBase)return true;if(d is Window)return false;}return false;}
     private async void Click(object s,MouseButtonEventArgs e)
     {
+        if(IsOwnControlPress(e.OriginalSource))return;
         if(selecting&&ocr?.Revision==Document.Revision){Point p=e.GetPosition(image);p=new Point(p.X/scale,p.Y/scale);var line=ocr.Lines.FirstOrDefault(l=>l.Bounds.Contains(p));if(line!=null)await CopyLineAsync(line);return;}
         if(e.ClickCount==2){App.Instance.Edit(Document);return;}if(!locked)try{DragMove();}catch(InvalidOperationException){}
     }
@@ -85,7 +98,7 @@ public sealed partial class PinWindow:Window
         if(closed)return;long revision=Document.Revision,generation=++copyGeneration;
         selectedOcrLine=null;lineCopyState=LineCopyState.None;DrawLines();
         bool Current()=>!closed&&Document.Revision==revision&&copyGeneration==generation;
-        try{bool copied=await CopyImage(DocumentRenderer.Render(Document),Current);if(Current()&&!copied)Notify("剪贴板暂时被占用，请重试。");}
+        try{bool copied=await CopyImage(DocumentRenderer.Render(Document),Current);if(Current()&&!copied)Notify("未能复制到剪贴板，请重试。");}
         catch(Exception ex){if(Current())Notify("图片复制失败，请重试："+ex.Message);}
     }
     private async Task CopyLineAsync(OcrLine line)
@@ -106,7 +119,7 @@ public sealed partial class PinWindow:Window
         finally{if(Current())DrawLines();}
     }
     private void StopSelecting(){selecting=false;ocr=null;ocrStatus="";selectedOcrLine=null;copyFeedbackBadge=null;lineCopyState=LineCopyState.None;Cursor=Cursors.Arrow;frame.BorderBrush=Ui.Brush("#7485F6");textOverlay.Children.Clear();UpdateMenus();}
-    private string? ChooseOutputPath(){var d=new SaveFileDialog{Title="保存贴图",Filter="PNG 图像|*.png|JPEG 图像|*.jpg",FileName="截图贴.png",OverwritePrompt=true};return d.ShowDialog(this)==true?d.FileName:null;}
+    private string? ChooseOutputPath(){var d=new SaveFileDialog{DefaultDirectory=Ui.ImageFolder,Title="保存贴图",Filter="PNG 图像|*.png|JPEG 图像|*.jpg",FileName="截图钉.png",OverwritePrompt=true};return PinWindow.LoweredWhile(()=>d.ShowDialog(this))==true?d.FileName:null;}
     private void Save(){if(closed)return;try{string? path=ChooseSavePath();if(path==null)return;WriteImage(DocumentRenderer.Render(Document),path);App.Instance.Notice("贴图已保存，仍可继续查看和标注。");}catch(Exception ex){App.Instance.Notice("保存失败，贴图仍保留："+ex.Message);}}
 }
 

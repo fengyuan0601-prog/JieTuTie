@@ -255,13 +255,15 @@ public static partial class CaptureOverlay
             var p = DocumentPoint(physical);
             moved |= (p - annotationStart).Length >= 0.5;
             if (!moved && Tool == "选择") return;
-            if (Tool == "选择") { if (original != null) { Draft = resizing ? original.ResizeTo(p+resizeOffset) : original.Translate(p - annotationStart); Selected = Draft; } }
+            if (Tool == "选择")
+            {
+                Draft = AnnotationGesture.Transform(original, annotationStart, p, resizing, resizeOffset);
+                Selected = Draft ?? original;
+            }
             else
             {
-                if(Tool=="画笔"&&(annotationPoints.Count==0||annotationPoints[^1]!=p))
-                {if(annotationPoints.Count<100000)annotationPoints.Add(p);else{annotationPoints[^1]=p;if(!pointLimitNotified){pointLimitNotified=true;Message="笔迹点数已达上限，后续仅更新终点；请松开后另画一笔。";}}}
-                var kind = Tool switch { "矩形" => AnnotationKind.Rectangle, "椭圆" => AnnotationKind.Ellipse, "箭头" => AnnotationKind.Arrow, "画笔" => AnnotationKind.Freehand, "高亮" => AnnotationKind.Highlight, "马赛克" => AnnotationKind.Mosaic, "遮挡" => AnnotationKind.SolidRedaction, _ => AnnotationKind.Rectangle };
-                Draft = new Annotation { Kind=kind, Start=annotationStart, End=p, Points=kind==AnnotationKind.Freehand?annotationPoints.AsReadOnly():Array.Empty<Point>(), Color=AnnotationColor, StrokeWidth=3 };
+                Draft = AnnotationGesture.Shape(Tool, annotationStart, p, AnnotationColor, 3, annotationPoints, Draft, ref pointLimitNotified, out var warning);
+                if (warning != null) Message = warning;
             }
             Refresh();
         }
@@ -271,7 +273,7 @@ public static partial class CaptureOverlay
             try
             {
                 MoveAnnotation(physical);Dragging=false;
-                if (Draft != null) { if (original != null) Document.Replace(Draft); else if (Draft.Kind==AnnotationKind.Freehand&&Draft.Points.Count>0||Draft.Bounds.Width >= 1 || Draft.Bounds.Height >= 1) Document.Add(Draft); Selected = Document.Annotations.FirstOrDefault(a=>a.Id==Draft.Id); }
+                if (Draft != null) Selected = AnnotationGesture.Commit(Document, Draft, original != null);
             }
             catch(Exception ex)when(ex is ArgumentException or InvalidOperationException){Selected=original;Message="标注未能提交："+ex.Message;}
             finally{Dragging=false;Draft=null;original=null;annotationPoints.Clear();Refresh();}

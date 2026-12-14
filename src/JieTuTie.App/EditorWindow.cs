@@ -240,13 +240,24 @@ internal sealed class EditorSurface:FrameworkElement
         {if(dragging)UpdateDraft(e.GetPosition(this));}
     private void UpdateDraft(Point point)
     {
-        if(!dragging)return;Point p=Clamp(point);
-        if(points.Count==0||points[^1]!=p){if(points.Count<100000)points.Add(p);else{points[^1]=p;if(tool()=="画笔"&&!pointLimitNotified){pointLimitNotified=true;status("笔迹点数已达上限，后续仅更新终点；请松开后另画一笔。");}}}
-        if(tool()=="选择"&&original!=null){draft=resizing?original.ResizeTo(p+resizeOffset):original.Translate(p-start);Selected=draft;}
-        else if(tool()!="裁剪"&&tool()!="选择"){
-            AnnotationKind kind=tool() switch{"矩形"=>AnnotationKind.Rectangle,"椭圆"=>AnnotationKind.Ellipse,"箭头"=>AnnotationKind.Arrow,"画笔"=>AnnotationKind.Freehand,"遮挡"=>AnnotationKind.SolidRedaction,"高亮"=>AnnotationKind.Highlight,"马赛克"=>AnnotationKind.Mosaic,_=>AnnotationKind.Rectangle};
-            // This view belongs only to the active draft. CaptureDocument snapshots it before cleanup.
-            draft=new Annotation{Kind=kind,Start=start,End=p,Points=kind==AnnotationKind.Freehand?points.AsReadOnly():Array.Empty<Point>(),Color=color(),StrokeWidth=width()};}
+        if (!dragging) return;
+        var p = Clamp(point);
+        var current = tool();
+        if (current == "选择")
+        {
+            draft = AnnotationGesture.Transform(original, start, p, resizing, resizeOffset);
+            Selected = draft ?? original;
+        }
+        else if (current == "裁剪")
+        {
+            if (points.Count == 0) points.Add(p);
+            else points[^1] = p;
+        }
+        else
+        {
+            draft = AnnotationGesture.Shape(current, start, p, color(), width(), points, draft, ref pointLimitNotified, out var warning);
+            if (warning != null) status(warning);
+        }
         if(draft?.Kind==AnnotationKind.SolidRedaction&&!redactionNotified){redactionNotified=true;invalidateOcr();}InvalidateVisual();
     }
     private void Up(object sender,MouseButtonEventArgs e){if(!dragging)return;try{CompleteGesture(e.GetPosition(this));}finally{if(IsMouseCaptured)ReleaseMouseCapture();}}
@@ -257,7 +268,11 @@ internal sealed class EditorSurface:FrameworkElement
         {
             Point p=Clamp(point);UpdateDraft(p);dragging=false;
             if(tool()=="裁剪"){Rect r=new(start,p);if(r.Width>=1&&r.Height>=1)doc.SetCrop(r);}
-            else if(draft!=null){if(original!=null){doc.Replace(draft);Selected=doc.Annotations.FirstOrDefault(a=>a.Id==draft.Id);}else if(draft.Kind==AnnotationKind.Freehand&&draft.Points.Count>0||draft.Bounds.Width>=1||draft.Bounds.Height>=1)doc.Add(draft);}
+            else if (draft != null)
+            {
+                var committed = AnnotationGesture.Commit(doc, draft, original != null);
+                if (original != null) Selected = committed;
+            }
         }
         catch(Exception ex){Selected=original;status(ex.Message);}
         finally{dragging=false;draft=null;original=null;points.Clear();InvalidateVisual();}

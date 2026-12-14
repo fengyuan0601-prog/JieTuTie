@@ -13,6 +13,7 @@ public enum AnnotationKind { Rectangle, Ellipse, Arrow, Freehand, Text, Number, 
 /// <summary>All positions and widths are source-image pixels, independent of display DPI.</summary>
 public sealed record Annotation
 {
+    internal const int MaxPoints = 100_000;
     public Guid Id { get; init; } = Guid.NewGuid();
     public AnnotationKind Kind { get; init; }
     public Point Start { get; init; }
@@ -99,7 +100,7 @@ public sealed record Annotation
     internal void Validate()
     {
         static bool Finite(Point p) => double.IsFinite(p.X) && double.IsFinite(p.Y);
-        if(Points==null||Points.Count>100000||(Text?.Length??0)>100000)throw new ArgumentException("标注内容超过容量限制或点集无效。");
+        if(Points==null||Points.Count>MaxPoints||(Text?.Length??0)>100000)throw new ArgumentException("标注内容超过容量限制或点集无效。");
         if(!Enum.IsDefined(Kind))throw new ArgumentException("标注类型无效。");
         if (!Finite(Start) || !Finite(End) || Points.Any(p => !Finite(p))) throw new ArgumentException("标注坐标无效。");
         if (!double.IsFinite(StrokeWidth) || StrokeWidth < 0.5 || StrokeWidth > 512) throw new ArgumentException("线宽须为 0.5–512 像素。");

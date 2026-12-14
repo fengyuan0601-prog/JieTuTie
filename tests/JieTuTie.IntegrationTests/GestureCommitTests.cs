@@ -27,6 +27,7 @@ internal static partial class Program
     }
     private static void TestGestureCommit()
     {
+        TestUnchangedHandlesAndShapePaths();
         var doc=new CaptureDocument(Image(128,128));var editor=new EditorWindow(doc);var surface=FieldOrNull(editor,"surface")!;
         try
         {
@@ -64,6 +65,81 @@ internal static partial class Program
         var limitedDoc=(CaptureDocument)Activator.CreateInstance(typeof(CaptureDocument),Private|BindingFlags.Public,null,new object[]{Image(128,128),"拒绝笔迹",192L,4096L},null)!;var rejected=new EditorWindow(limitedDoc);var rejectedSurface=FieldOrNull(rejected,"surface")!;
         try{SeedEditorDrawing(rejected,"画笔",new Point(20,20));Invoke(rejectedSurface,"CompleteGesture",new Point(20,20));Check(limitedDoc.Revision==0&&limitedDoc.Annotations.Count==0&&!Field<bool>(rejectedSurface,"dragging")&&FieldOrNull(rejectedSurface,"draft")==null&&Field<TextBlock>(rejected,"status").Text.Contains("容量预算"),"A rejected pen commit preserves the document and returns to an idle recoverable state");}finally{Set(rejectedSurface,"dragging",false);rejected.Close();}
     }
+    private static void TestUnchangedHandlesAndShapePaths()
+    {
+        var errors = new List<string>();
+        foreach (var kind in new[] { AnnotationKind.Rectangle, AnnotationKind.SolidRedaction })
+        {
+            foreach (bool roundTrip in new[] { false, true })
+            {
+                var session = DrawingSession();
+                var doc = Field<CaptureDocument>(session, "Document");
+                doc.Add(new Annotation { Kind = kind, Start = new Point(84, 80), End = new Point(14, 23) });
+                doc.Add(new Annotation { Start = new Point(5, 6), End = new Point(10, 10) });
+                doc.Undo();
+                var selected = doc.Annotations.Single();
+                var revision = doc.Revision;
+                var expected = HistoryPixels(doc);
+                var editor = new EditorWindow(doc);
+                var surface = FieldOrNull(editor, "surface")!;
+                try
+                {
+                    SelectAnnotation(surface, selected);
+                    SeedEditorOcr(editor);
+                    var corner = selected.Bounds.BottomRight - new Vector(1, 1);
+                    Set(surface, "start", corner);
+                    Invoke(surface, "BeginSelection", corner, 1);
+                    Set(surface, "dragging", true);
+                    if (!Field<bool>(surface, "resizing")) throw new InvalidOperationException("Test missed the resize handle.");
+                    if (roundTrip) Invoke(surface, "UpdateDraft", corner + new Vector(11, 14));
+                    Invoke(surface, "CompleteGesture", corner);
+                    bool ocrCleared = FieldOrNull(editor, "ocrResult") == null;
+                    if (doc.Revision != revision || !doc.CanRedo || !ReferenceEquals(selected, doc.Annotations.Single()) ||
+                        !HistoryPixels(doc).SequenceEqual(expected) || ocrCleared != (kind == AnnotationKind.SolidRedaction && roundTrip))
+                        errors.Add($"editor {kind} loop={roundTrip} rev={doc.Revision} redo={doc.CanRedo} ocrCleared={ocrCleared}");
+                    if (new WindowInteropHelper(editor).Handle != IntPtr.Zero) throw new InvalidOperationException("Unexpected HWND.");
+                }
+                finally { Set(surface, "dragging", false); editor.Close(); }
+
+                // Repeat independently in overlay coordinates. The starting and ending
+                // physical point is one pixel inside the bottom-right resize handle.
+                doc = new CaptureDocument(Image(128, 128));
+                Set(session, "Document", doc);
+                doc.Add(selected);
+                doc.Add(new Annotation { Start = new Point(5, 6), End = new Point(10, 10) });
+                doc.Undo();
+                selected = doc.Annotations.Single();
+                Invoke(session, "SetTool", "选择");
+                Set(session, "Selected", selected);
+                var physical = selected.Bounds.BottomRight - new Vector(101, 81);
+                Invoke(session, "Begin", physical);
+                if (!Field<bool>(session, "resizing")) throw new InvalidOperationException("Test missed the overlay handle.");
+                if (roundTrip) Invoke(session, "Move", physical + new Vector(11, 14));
+                Invoke(session, "End", physical);
+                if (doc.Revision != revision || !doc.CanRedo || !ReferenceEquals(selected, doc.Annotations.Single()) ||
+                    !ReferenceEquals(selected, FieldOrNull(session, "Selected")) || !HistoryPixels(doc).SequenceEqual(expected))
+                    errors.Add($"overlay {kind} loop={roundTrip} rev={doc.Revision} redo={doc.CanRedo}");
+            }
+        }
+        var probe = new EditorWindow(new CaptureDocument(Image(128,128)));
+        var canvas = FieldOrNull(probe, "surface")!;
+        try
+        {
+            foreach (var tool in new[] { "矩形", "裁剪", "高亮", "马赛克", "遮挡", "箭头", "椭圆" })
+            {
+                SeedEditorDrawing(probe, tool, new Point(2, 3));
+                for (int i = 0; i < 256; ++i) Invoke(canvas, "UpdateDraft", new Point(i % 128, i / 8));
+                var count = Field<List<Point>>(canvas, "points").Count;
+                if (count > 2) errors.Add($"{tool} retained {count} samples");
+                Invoke(canvas, "CompleteGesture", new Point(110, 95));
+                if (tool == "裁剪" && probe.Document.CropBounds != new Rect(2, 3, 108, 92))
+                    errors.Add("Crop lost its final endpoint");
+            }
+            Check(errors.Count == 0, "Unchanged handles preserve redo and edits, shape drags keep only endpoints: " + string.Join(" / ", errors));
+        }
+        finally { Set(canvas, "dragging", false); probe.Close(); }
+    }
+
     private static void RunGestureAllocationProbe(string path)
     {
         var session=DrawingSession();Invoke(session,"SetTool","画笔");Invoke(session,"Begin",new Point(-80,-60));var list=Field<List<Point>>(session,"annotationPoints");for(int i=1;i<50000;i++)list.Add(new Point(i%128,(i/128)%128));Invoke(session,"Move",new Point(-70,-40));

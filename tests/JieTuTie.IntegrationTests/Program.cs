@@ -44,6 +44,15 @@ internal static partial class Program
             if(args.Contains("--scroll-retry-only")){TestScrollRetryFeedback();Console.WriteLine($"PASS: {Results.Count} own long-capture retry feedback checks; no timer or desktop sampling.");return 0;}
             if(args.Contains("--pin-input-only")){TestPinInputState();Console.WriteLine($"PASS: {Results.Count} own pin input-state checks; no physical input or editor window.");return 0;}
             if(args.Contains("--home-shortcuts-only")){TestHomeShortcutLayout(app);Console.WriteLine($"PASS: {Results.Count} own home shortcut-layout checks; no native input or registration.");return 0;}
+            if (args.SequenceEqual(new[] { "--home-v2-only" }))
+            {
+                TestHomeFirstViewport(app);
+                TestHomeShortcutLayout(app);
+                TestHomeSessions(app);
+                TestUiContrast();
+                Console.WriteLine($"PASS: {Results.Count} home layout, history and theme checks without native windows.");
+                return 0;
+            }
             if(args.Contains("--editor-delete-only")){TestEditorUnavailableDelete();TestEditorTextCancellation();Console.WriteLine($"PASS: {Results.Count} own pending-text delete/cancel checks; no native input or clipboard.");return 0;}
             if(args.Contains("--overlay-drag-keys-only")){TestOverlayDragKeys();return 0;}
             if(args.Contains("--overlay-history-only")){TestOverlayHistoryActions();Console.WriteLine($"PASS: {Results.Count} own overlay history/draft checks; no native input or clipboard.");return 0;}
@@ -88,6 +97,7 @@ internal static partial class Program
             TestSettingsFeedback(app);
             TestSettingsProtectedSelection();
             TestHomeSessions(app);
+            TestHomeFirstViewport(app);
             TestHomeShortcutLayout(app);
             TestPinPreviewFailure();
             TestPinInputState();

@@ -36,7 +36,10 @@ internal static partial class Program
                 app.History.Add(doc);app.History.Add(crop);var home=new HomeWindow();
                 try
                 {
-                    Render(home,"home-session-"+suffix+".png",890,750);Render(home,"home-session-compact-"+suffix+".png",640,560,true);
+                    Render(home,"home-session-"+suffix+".png",890,750);
+                    Render(home,"home-default-"+suffix+".png",824,640);
+                    Render(home,"home-session-first-"+suffix+".png",624,520);
+                    Render(home,"home-session-compact-"+suffix+".png",640,560,true);
                     var items=(IDictionary)FieldOrNull(home,"historyItems")!;var item=items[doc]!;Set(item,"RenderThumbnail",(Func<CaptureDocument,BitmapSource>)(_=>throw new InvalidOperationException("Self-authored preview failure")));Invoke(item,"Refresh");Render(home,"home-preview-failure-compact-"+suffix+".png",640,560,true);
                 }
                 finally{home.Close();}
@@ -44,6 +47,6 @@ internal static partial class Program
             }
         }
         finally{app.History.Clear();app.History.AddRange(previous);typeof(App).GetProperty("Ocr")!.SetValue(app,oldOcr);typeof(App).Assembly.GetType("JieTuTie.Ui")!.GetMethod("ApplyTheme")!.Invoke(null,new object[]{"浅色"});}
-        File.WriteAllText(Path.Combine(directory,"RENDER_SCOPE.txt"),"Own never-shown WPF home content, 96 DPI. Self-authored source drawings. Empty/populated 890x750; compact session/preview failure 640x560, scrolled through own ScrollViewer commands. "+(includePins?"Includes pin preview failure 320x210. ":"Home-only scope; unchanged pin images not rendered. ")+"Preview failures injected. No native HWND, desktop capture/input, external apps, clipboard, chooser or startup operations. Not real running screenshots or actual keyboard/DPI acceptance.\n");
+        File.WriteAllText(Path.Combine(directory,"RENDER_SCOPE.txt"),"Own never-shown WPF home content, 96 DPI. Self-authored drawings. Empty/populated 890x750, first view 824x640 and 624x520, session/preview failure 640x560 scrolled to end. "+(includePins?"Includes pin preview failure 320x210. ":"Home-only scope. ")+"Preview failures injected. No desktop capture, physical input, clipboard, chooser, tray or startup. Hotkey registration was not attempted. OCR preflight available: "+ocr.IsAvailable+". No OCR inference. Not device acceptance.\n");
     }
 }

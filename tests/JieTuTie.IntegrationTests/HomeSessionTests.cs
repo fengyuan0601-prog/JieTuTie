@@ -13,6 +13,52 @@ using JieTuTie.Ocr;
 
 internal static partial class Program
 {
+    private static void TestHomeFirstViewport(App app)
+    {
+        var previous = app.History.ToArray();
+        var oldOcr = app.Ocr;
+        using var ocr = new OcrService();
+        typeof(App).GetProperty("Ocr")!.SetValue(app, ocr);
+        var failures = new System.Collections.Generic.List<string>();
+        try
+        {
+            foreach (var theme in new[] { "浅色", "深色" })
+            {
+                typeof(App).Assembly.GetType("JieTuTie.Ui")!.GetMethod("ApplyTheme")!.Invoke(null, new object[] { theme });
+                foreach (int rows in new[] { 0, 1, 10 })
+                {
+                    app.History.Clear();
+                    for (int i = 0; i < rows; i++) app.History.Add(new CaptureDocument(Image(120, 80)));
+                    var home = new HomeWindow();
+                    try
+                    {
+                        // Content area only. Reserve space for native borders and the title bar.
+                        int w = rows == 0 ? 874 : 624, h = rows == 0 ? 710 : 520;
+                        ArrangeContent(home, w, h);
+                        var viewport = (ScrollViewer)home.Content;
+                        var clear = Field<Button>(home, "clearHistory");
+                        var first = (FrameworkElement)Field<StackPanel>(home, "history").Children[0];
+                        var bottom = first.TranslatePoint(new Point(0, first.ActualHeight), viewport).Y;
+                        bool reached = first.ActualHeight > 0 && bottom <= h && viewport.VerticalOffset == 0 &&
+                            viewport.ScrollableWidth == 0 && (rows != 0 || viewport.ScrollableHeight == 0);
+                        Console.WriteLine($"{theme} {w}x{h}, rows {rows}, first row bottom {bottom:F1}, scrollable {viewport.ScrollableHeight:F1}");
+                        if (!reached || clear.IsEnabled != (rows != 0) || new WindowInteropHelper(home).Handle != IntPtr.Zero)
+                            failures.Add($"{theme} {rows} rows");
+                    }
+                    finally { home.Close(); }
+                }
+            }
+            Check(failures.Count == 0, "Home shows the empty state or complete first session row before scrolling: " + string.Join(", ", failures));
+        }
+        finally
+        {
+            app.History.Clear();
+            app.History.AddRange(previous);
+            typeof(App).GetProperty("Ocr")!.SetValue(app, oldOcr);
+            typeof(App).Assembly.GetType("JieTuTie.Ui")!.GetMethod("ApplyTheme")!.Invoke(null, new object[] { "浅色" });
+        }
+    }
+
     private static void TestHomeSessions(App app)
     {
         var previous=app.History.ToArray();var oldOcr=app.Ocr;using var ocr=new OcrService();typeof(App).GetProperty("Ocr")!.SetValue(app,ocr);app.History.Clear();

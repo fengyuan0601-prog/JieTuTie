@@ -64,8 +64,25 @@ internal static partial class Ui
     }
     public static FrameworkElement Glyph(string kind,bool light=false)
     {
-        string data=kind switch{"capture"=>"M 3,8 V 3 H 8 M 16,3 H 21 V 8 M 21,16 V 21 H 16 M 8,21 H 3 V 16 M 7,12 H 17 M 12,7 V 17","import"=>"M 5,3 H 15 L 20,8 V 21 H 5 Z M 15,3 V 8 H 20 M 8,16 L 11,13 L 14,16 L 17,12","pin"=>"M 8,3 H 16 M 9,3 V 8 L 6,13 V 15 H 18 V 13 L 15,8 V 3 M 12,15 V 22",_=>"M 4,6 H 20 M 4,12 H 20 M 4,18 H 20"};
-        var path=new System.Windows.Shapes.Path{Data=Geometry.Parse(data),StrokeThickness=1.6,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round};if(light)path.Stroke=Brushes.White;else path.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,"Accent");return new Viewbox{Child=path,Width=24,Height=24};
+        string data = kind switch
+        {
+            "capture" => "M3 8V3H8 M16 3H21V8 M21 16V21H16 M8 21H3V16 M7 12H17 M12 7V17",
+            "import" => "M5 3H15L20 8V21H5Z M15 3V8H20 M8 16L11 13L14 16L17 12",
+            "pin" => "M8 3H16 M9 3V8L6 13V15H18V13L15 8V3 M12 15V22",
+            "monitor" => "M2 4H22V17H2Z M12 17V21 M8 21H16",
+            "desktop" => "M3 9V4H8 M16 4H21V9 M21 15V20H16 M8 20H3V15 M8 9H16V15H8Z",
+            "scroll" => "M5 3H19V21H5Z M12 7V17 M9 14L12 17L15 14",
+            "eye" => "M2 12Q12 -2 22 12Q12 26 2 12Z M9 12A3 3 0 1 0 15 12A3 3 0 1 0 9 12",
+            "shelf" => "M2 4H22 M6 4V9 M17 4V9 M3 9H11V17H3Z M14 9H21V20H14Z",
+            "stack" => "M3 15L1 5L16 2L16.5 4 M5 7H22V21H5Z M5 18L10 13L14 17L17 14L22 19 M16 11H16.2",
+            _ => throw new ArgumentOutOfRangeException(nameof(kind))
+        };
+        var path = new System.Windows.Shapes.Path { Width = 24, Height = 24, Data = Geometry.Parse(data),
+            StrokeThickness = kind == "stack" ? 1.1 : 1.75, StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round };
+        if (light) path.Stroke = Brushes.White;
+        else path.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "Accent");
+        return new Viewbox { Child = path, Width = 24, Height = 24 };
     }
     // Separators are their own containers; a MenuItem ItemContainerStyle applied to one throws when the menu opens.
     public static ContextMenu PopupMenu(){var menu=new ContextMenu{ItemContainerStyleSelector=PopupItemStyles.Instance};menu.SetResourceReference(FrameworkElement.StyleProperty,"PopupMenuStyle");return menu;}

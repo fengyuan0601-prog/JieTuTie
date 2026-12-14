@@ -27,6 +27,7 @@ internal static partial class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        Console.OutputEncoding = System.Text.Encoding.UTF8;
         App? app = null;
         try
         {
@@ -107,7 +108,16 @@ internal static partial class Program
             var settingsFeedbackRender=args.FirstOrDefault(a=>a.StartsWith("--settings-feedback-render-only=",StringComparison.Ordinal));if(settingsFeedbackRender!=null){RenderSettingsFeedbackEvidence(app,Path.GetFullPath(settingsFeedbackRender.Substring("--settings-feedback-render-only=".Length)));return 0;}
             var settingsReadResource=args.FirstOrDefault(a=>a.StartsWith("--settings-read-resource-only=",StringComparison.Ordinal));if(settingsReadResource!=null){RunSettingsReadResource(app,Path.GetFullPath(settingsReadResource.Substring("--settings-read-resource-only=".Length)));return 0;}
             var settingsReadRender=args.FirstOrDefault(a=>a.StartsWith("--settings-read-render-only=",StringComparison.Ordinal));if(settingsReadRender!=null){RenderSettingsReadEvidence(app,Path.GetFullPath(settingsReadRender.Substring("--settings-read-render-only=".Length)));return 0;}
-            if(args.Contains("--pin-copy-order-only")){TestPinCopyOrder();Console.WriteLine($"PASS: {Results.Count} own pin copy-order checks; no clipboard or desktop interaction.");return 0;}
+            if (args.SequenceEqual(new[] { "--pin-copy-order-only" }))
+            {
+                TestPinCopyOrder();
+                TestPinViewport();
+                TestPinPreviewFailure();
+                TestPendingClipboardRevisions();
+                TestPinLineUpdates();
+                Console.WriteLine($"PASS: {Results.Count} unshown pin and revision checks using synthetic monitors and copy callbacks.");
+                return 0;
+            }
             if(args.Contains("--editor-copy-only")){TestEditorOcrCopy(app);Console.WriteLine($"PASS: {Results.Count} own editor copy lifecycle checks; no clipboard or desktop interaction.");return 0;}
             var editorCopyRender=args.FirstOrDefault(a=>a.StartsWith("--editor-copy-render-only=",StringComparison.Ordinal));if(editorCopyRender!=null){RenderEditorOcrCopyEvidence(app,Path.GetFullPath(editorCopyRender.Substring("--editor-copy-render-only=".Length)));return 0;}
             var editorCopyResource=args.FirstOrDefault(a=>a.StartsWith("--editor-copy-resource-only=",StringComparison.Ordinal));if(editorCopyResource!=null){RunEditorCopyResource(Path.GetFullPath(editorCopyResource.Substring("--editor-copy-resource-only=".Length)));return 0;}
@@ -161,6 +171,7 @@ internal static partial class Program
             TestOcrPreflight(app);
             TestOcrReadingOrder(app);
             TestPinCopyOrder();
+            TestPinLineUpdates();
             TestEditorOcrCopy(app);
             TestPinViewport();
             TestScrollPreview();

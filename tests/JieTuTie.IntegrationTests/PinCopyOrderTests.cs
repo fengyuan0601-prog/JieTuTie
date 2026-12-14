@@ -20,7 +20,7 @@ internal static partial class Program
         foreach(string theme in new[]{"浅色","深色"})
         {
             typeof(App).Assembly.GetType("JieTuTie.Ui")!.GetMethod("ApplyTheme")!.Invoke(null,new object[]{theme});
-            var doc=new CaptureDocument(Image(400,240),"自制复制顺序");doc.SetCrop(new Rect(20,10,320,210));var pin=new PinWindow(doc);var notices=new List<string>();Set(pin,"Notify",(Action<string>)notices.Add);
+            var doc=new CaptureDocument(Image(400,240),"自制复制顺序");doc.SetCrop(new Rect(20,10,320,210));var pin=UnshownPin(doc);var notices=new List<string>();Set(pin,"Notify",(Action<string>)notices.Add);
             var a=new OcrLine("第一行自制文字",new Rect(20,30,200,26),.99);var b=new OcrLine("Second own line",new Rect(20,100,200,26),.99);var empty=new OcrLine("  ",new Rect(20,160,80,20),.99);
             void Seed(){Set(pin,"ocr",new OcrResult(doc.Revision,a.Text+"\n"+b.Text,new[]{a,b,empty}));Set(pin,"selecting",true);Invoke(pin,"DrawLines");}
             Task Line(OcrLine line)=>InvokeTaskWithArgument(pin,"CopyLineAsync",line);

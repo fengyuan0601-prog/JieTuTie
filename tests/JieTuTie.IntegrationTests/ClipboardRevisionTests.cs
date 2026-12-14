@@ -39,7 +39,7 @@ internal static partial class Program
         }
         finally{imagePending.TrySetResult(false);imageEditor.Close();}
 
-        var pinDoc=new CaptureDocument(Image(128,128),"合成测试");var pin=new PinWindow(pinDoc);var pinPending=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var pinDoc=new CaptureDocument(Image(128,128),"合成测试");var pin=UnshownPin(pinDoc);var pinPending=new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {
             var result=SeedOcr(pinDoc);Set(pin,"ocr",result);Set(pin,"selecting",true);Set(pin,"CopyText",(Func<string,Func<bool>,Task<bool>>)((_,current)=>{guard=current;return pinPending.Task;}));var copying=InvokeTaskWithArgument(pin,"CopyLineAsync",result.Lines[0]);

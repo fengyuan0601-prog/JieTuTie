@@ -32,7 +32,7 @@ internal static partial class Program
         foreach(string theme in new[]{"浅色","深色"})
         {
             typeof(App).Assembly.GetType("JieTuTie.Ui")!.GetMethod("ApplyTheme")!.Invoke(null,new object[]{theme});
-            var doc=new CaptureDocument(Image(800,360),"自制视口检查");doc.SetCrop(new Rect(100,40,600,280));var pin=new PinWindow(doc);Set(pin,"Notify",(Action<string>)(_=>{}));Set(pin,"CopyText",(Func<string,Func<bool>,Task<bool>>)((_,current)=>Task.FromResult(current())));
+            var doc=new CaptureDocument(Image(800,360),"自制视口检查");doc.SetCrop(new Rect(100,40,600,280));var pin=UnshownPin(doc);Set(pin,"Notify",(Action<string>)(_=>{}));Set(pin,"CopyText",(Func<string,Func<bool>,Task<bool>>)((_,current)=>Task.FromResult(current())));
             var selected=new OcrLine("Own wide selected row",new Rect(20,60,540,28),.99);var other=new OcrLine("Other own row",new Rect(20,10,540,24),.99);var result=new OcrResult(doc.Revision,other.Text+"\n"+selected.Text,new[]{other,selected});
             byte[] Pixels(){var source=DocumentRenderer.Render(doc);var bytes=new byte[source.PixelWidth*source.PixelHeight*4];source.CopyPixels(bytes,source.PixelWidth*4,0);return bytes;}
             var originalPixels=Pixels();

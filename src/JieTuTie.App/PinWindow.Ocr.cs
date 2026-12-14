@@ -27,29 +27,80 @@ public sealed partial class PinWindow
         textMenu.ToolTip=string.IsNullOrEmpty(ocrStatus)?"在本机识别文字行，进入选字后可点击行框复制。":ocrStatus;AutomationProperties.SetItemStatus(textMenu,ocrStatus);
     }
     private void SetOcrFeedback(string message,bool notify=true){ocrStatus=message;UpdateMenus();if(notify)Notify(message);}
+    private int highlightedRow = -1;
+
+    // Reflow on recognition and zoom. A copy only changes the old and new row
+    // and a single feedback badge, leaving every other automation element intact.
     private void DrawLines()
     {
-        textOverlay.Children.Clear();copyFeedbackBadge=null;if(!selecting||ocr==null)return;int index=0;
-        foreach(var line in ocr.Lines)
+        textOverlay.Children.Clear();
+        copyFeedbackBadge = null;
+        highlightedRow = -1;
+        if (!selecting || ocr == null) return;
+        int selected = -1;
+        for (int i = 0; i < ocr.Lines.Count; i++)
         {
-            index++;bool active=ReferenceEquals(line,selectedOcrLine),failed=active&&lineCopyState==LineCopyState.Failed;
-            var stroke=new Border{CornerRadius=new CornerRadius(2),BorderThickness=new Thickness(active?2:1),Opacity=active&&lineCopyState==LineCopyState.Copying?.7:1};
-            stroke.SetResourceReference(Border.BorderBrushProperty,failed?"Error":"Accent");
-            stroke.SetResourceReference(Border.BackgroundProperty,failed?"OcrLineErrorFill":active?"OcrLineSelectedFill":"OcrLineFill");
-            // A white outer edge keeps the themed outline visible on both dark and busy source pixels.
-            var row=new Border{Width=Math.Max(2,line.Bounds.Width*scale),Height=Math.Max(2,line.Bounds.Height*scale),CornerRadius=new CornerRadius(3),BorderBrush=Brushes.White,BorderThickness=new Thickness(.75),Child=stroke};
-            AutomationProperties.SetName(row,$"第 {index} 行文字");AutomationProperties.SetItemStatus(row,active?ocrStatus:"点击复制此行文字");
-            Canvas.SetLeft(row,line.Bounds.X*scale);Canvas.SetTop(row,line.Bounds.Y*scale);textOverlay.Children.Add(row);
+            var line = ocr.Lines[i];
+            if (ReferenceEquals(line, selectedOcrLine)) selected = i;
+            var row = new Border
+            {
+                Width = Math.Max(2, line.Bounds.Width * scale), Height = Math.Max(2, line.Bounds.Height * scale),
+                CornerRadius = new CornerRadius(3), BorderBrush = Brushes.White, BorderThickness = new Thickness(.75),
+                Child = new Border { CornerRadius = new CornerRadius(2) }
+            };
+            AutomationProperties.SetName(row, $"第 {i+1} 行文字");
+            Canvas.SetLeft(row, line.Bounds.X * scale);
+            Canvas.SetTop(row, line.Bounds.Y * scale);
+            textOverlay.Children.Add(row);
+            StyleLine(i, false);
         }
-        if(selectedOcrLine is { } selected&&selected.Bounds.Width*scale>=100)
+        RefreshHighlight(selected);
+    }
+
+    private void StyleLine(int index, bool active)
+    {
+        var row = (Border)textOverlay.Children[index];
+        var stroke = (Border)row.Child;
+        bool error = active && lineCopyState == LineCopyState.Failed;
+        stroke.BorderThickness = new Thickness(active ? 2 : 1);
+        stroke.Opacity = active && lineCopyState == LineCopyState.Copying ? .7 : 1;
+        stroke.SetResourceReference(Border.BorderBrushProperty, error ? "Error" : "Accent");
+        stroke.SetResourceReference(Border.BackgroundProperty, error ? "OcrLineErrorFill" : active ? "OcrLineSelectedFill" : "OcrLineFill");
+        AutomationProperties.SetItemStatus(row, active ? ocrStatus : "点击复制此行文字");
+    }
+
+    private void RefreshHighlight(int index = -1)
+    {
+        if (index >= 0 && textOverlay.Children.Count == 0)
         {
-            bool error=lineCopyState==LineCopyState.Failed;
-            var label=new TextBlock{Text=lineCopyState==LineCopyState.Copying?"正在复制…":error?"复制失败":"已复制",FontSize=11,FontWeight=FontWeights.SemiBold,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-            label.SetResourceReference(TextBlock.ForegroundProperty,error?"Error":"SelectedText");
-            copyFeedbackBadge=new Border{Width=82,Height=22,CornerRadius=new CornerRadius(6),BorderThickness=new Thickness(1),Child=label,Visibility=Visibility.Collapsed};
-            copyFeedbackBadge.SetResourceReference(Border.BackgroundProperty,error?"ErrorFill":"SelectedFill");copyFeedbackBadge.SetResourceReference(Border.BorderBrushProperty,error?"Error":"Accent");
-            textOverlay.Children.Add(copyFeedbackBadge);UpdateCopyBadgePlacement();
+            DrawLines();
+            return;
         }
+        if (highlightedRow >= 0 && highlightedRow != index) StyleLine(highlightedRow, false);
+        highlightedRow = index;
+        if (index >= 0) StyleLine(index, true);
+        if (index < 0 || selectedOcrLine == null || selectedOcrLine.Bounds.Width * scale < 100)
+        {
+            if (copyFeedbackBadge != null) textOverlay.Children.Remove(copyFeedbackBadge);
+            copyFeedbackBadge = null;
+            return;
+        }
+
+        if (copyFeedbackBadge == null)
+        {
+            var text = new TextBlock { FontSize = 11, FontWeight = FontWeights.SemiBold,
+                HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+            copyFeedbackBadge = new Border { Width = 82, Height = 22, CornerRadius = new CornerRadius(6),
+                BorderThickness = new Thickness(1), Child = text, Visibility = Visibility.Collapsed };
+            textOverlay.Children.Add(copyFeedbackBadge);
+        }
+        var label = (TextBlock)copyFeedbackBadge.Child;
+        bool error = lineCopyState == LineCopyState.Failed;
+        label.Text = lineCopyState == LineCopyState.Copying ? "正在复制…" : error ? "复制失败" : "已复制";
+        label.SetResourceReference(TextBlock.ForegroundProperty, error ? "Error" : "SelectedText");
+        copyFeedbackBadge.SetResourceReference(Border.BackgroundProperty, error ? "ErrorFill" : "SelectedFill");
+        copyFeedbackBadge.SetResourceReference(Border.BorderBrushProperty, error ? "Error" : "Accent");
+        UpdateCopyBadgePlacement();
     }
     private void UpdateCopyBadgePlacement()
     {

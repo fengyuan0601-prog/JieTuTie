@@ -15,7 +15,7 @@ internal static partial class Program
     {
         foreach(string theme in new[]{"浅色","深色"})
         {
-            typeof(App).Assembly.GetType("JieTuTie.Ui")!.GetMethod("ApplyTheme")!.Invoke(null,new object[]{theme});var doc=new CaptureDocument(Image(160,100),"自制预览失败");var pin=new PinWindow(doc);
+            typeof(App).Assembly.GetType("JieTuTie.Ui")!.GetMethod("ApplyTheme")!.Invoke(null,new object[]{theme});var doc=new CaptureDocument(Image(160,100),"自制预览失败");var pin=UnshownPin(doc);
             try
             {
                 var image=Field<Image>(pin,"image");var prior=image.Source;Set(pin,"RenderImage",(Func<CaptureDocument,BitmapSource>)(_=>throw new OutOfMemoryException("Self-authored preview allocation failure")));doc.Add(new Annotation{Kind=AnnotationKind.SolidRedaction,Start=new Point(0,0),End=new Point(160,100),Color=Colors.Black});

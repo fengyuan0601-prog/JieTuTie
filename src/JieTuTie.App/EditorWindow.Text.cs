@@ -45,14 +45,31 @@ public sealed partial class EditorWindow
             var presenter=viewport.Template?.FindName("PART_ScrollContentPresenter",viewport) as FrameworkElement;
             double availableWidth=Math.Max(1,presenter?.ActualWidth>0?presenter.ActualWidth:(viewport.ViewportWidth>0?viewport.ViewportWidth:Math.Max(288,viewport.ActualWidth))-viewport.Padding.Left-viewport.Padding.Right);
             double availableHeight=Math.Max(1,presenter?.ActualHeight>0?presenter.ActualHeight:(viewport.ViewportHeight>0?viewport.ViewportHeight:Math.Max(208,viewport.ActualHeight))-viewport.Padding.Top-viewport.Padding.Bottom);
-            textEditor.Width=Math.Clamp(availableWidth-16,180,340);textEditor.Height=Math.Clamp(availableHeight-4,88,228);
+            // Place in viewport units first. Keep small images visible beside
+            // the card, even when the source is a very tall fitted capture.
+            const double gap = 12;
+            var image = new Size(Document.Width * zoom, Document.Height * zoom);
+            var anchor = new Point(textAnnotation.Start.X * zoom, textAnnotation.Start.Y * zoom);
+            double side = availableWidth - image.Width - gap - 4;
+            double width = side >= 260 ? Math.Min(340, side) : Math.Clamp(availableWidth - 16, 180, 340);
+            double height = Math.Clamp(availableHeight - 4, 88, 228);
+            double x = Math.Clamp(anchor.X - width / 2, 0, Math.Max(0, image.Width - width));
+            double y = Math.Clamp(anchor.Y - height / 2, 0, Math.Max(0, image.Height - height));
+            if (side >= width) x = image.Width + gap;
+            else if (image.Height + gap + height + 4 <= availableHeight) y = image.Height + gap;
+            else if (anchor.X >= width + gap) x = anchor.X - width - gap;
+            else if (image.Width - anchor.X >= width + gap) x = anchor.X + gap;
+            else if (anchor.Y >= height + gap) y = anchor.Y - height - gap;
+            else if (image.Height - anchor.Y >= height + gap) y = anchor.Y + gap;
+
+            textEditor.Width = width;
+            textEditor.Height = height;
             textEditor.ShowHint(availableHeight >= 120);
-            // Only the editor card cancels the image zoom. Annotation coordinates/font size remain in source pixels.
-            textEditor.LayoutTransform=new ScaleTransform(1/zoom,1/zoom);
-            Size size=new(textEditor.Width/zoom,textEditor.Height/zoom);double inset=8/zoom,left=Math.Clamp(textAnnotation.Start.X,0,Math.Max(0,Document.Width-size.Width-inset)),top=Math.Clamp(textAnnotation.Start.Y,0,Math.Max(0,Document.Height-size.Height-inset));
-            Canvas.SetLeft(textEditor,left);Canvas.SetTop(textEditor,top);
-            // Tiny sources and zoomed-in images still expose the whole card through the viewport's scroll extent.
-            canvas.Width=Math.Max(Document.Width,left+size.Width);canvas.Height=Math.Max(Document.Height,top+size.Height);
+            textEditor.LayoutTransform = new ScaleTransform(1 / zoom, 1 / zoom);
+            Canvas.SetLeft(textEditor, x / zoom);
+            Canvas.SetTop(textEditor, y / zoom);
+            canvas.Width = Math.Max(Document.Width, (x + width) / zoom);
+            canvas.Height = Math.Max(Document.Height, (y + height) / zoom);
             if(reveal&&textEditorReveal==null)
             {
                 var card=textEditor;textEditorReveal=Dispatcher.BeginInvoke(DispatcherPriority.Loaded,new Action(()=>{textEditorReveal=null;if(!closed&&ReferenceEquals(textEditor,card))card.BringIntoView();}));

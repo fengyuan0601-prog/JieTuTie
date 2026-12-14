@@ -57,7 +57,10 @@ internal static partial class Program
             if(args.Contains("--overlay-drag-keys-only")){TestOverlayDragKeys();return 0;}
             if (args.SequenceEqual(new[] { "--text-card-only" }))
             {
+                TestTextCardPlacement();
                 TestStaleTextCardActions();
+                TestEditorTextCommit();
+                TestAnnotationTextInputContrast();
                 TestTextEditorLayout();
                 TestEditorTextCancellation();
                 TestEditorUnavailableDelete();
@@ -126,6 +129,7 @@ internal static partial class Program
             TestUiContrast();
             TestAnnotationTextInputContrast();
             TestTextEditorLayout();
+            TestTextCardPlacement();
             TestStaleTextCardActions();
             TestAccessibilityNames(app);
             TestEditorViewFit();

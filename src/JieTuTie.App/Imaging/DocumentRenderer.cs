@@ -37,7 +37,7 @@ public static class DocumentRenderer
             dc.PushClip(new RectangleGeometry(new Rect(0, 0, width, height)));
             dc.PushTransform(new ScaleTransform(width/crop.Width,height/crop.Height));
             dc.PushTransform(new TranslateTransform(-crop.X, -crop.Y));
-            Draw(dc, document);
+            Paint(dc, document, null, width, height);
             dc.Pop(); dc.Pop();dc.Pop();
         }
         var result = new RenderTargetBitmap(width,height,96,96,PixelFormats.Pbgra32);
@@ -45,14 +45,33 @@ public static class DocumentRenderer
     }
 
     public static void Draw(DrawingContext dc, CaptureDocument document, Annotation? transient = null)
+        => Paint(dc, document, transient, 0, 0);
+
+    private static void Paint(DrawingContext dc, CaptureDocument document, Annotation? transient, int width, int height)
     {
-        dc.PushClip(new RectangleGeometry(new Rect(0, 0, document.Width, document.Height)));
-        dc.DrawImage(document.Source, new Rect(0, 0, document.Width, document.Height));
-        foreach (var a in document.Annotations.Where(a => a.Kind != AnnotationKind.SolidRedaction && a.Id != transient?.Id)) DrawAnnotation(dc, a, document.Source);
-        if (transient != null && transient.Kind != AnnotationKind.SolidRedaction) DrawAnnotation(dc, transient, document.Source);
-        // Redaction is a security boundary: later mosaics must never sample and reveal covered source pixels.
-        foreach (var a in document.Annotations.Where(a => a.Kind == AnnotationKind.SolidRedaction && a.Id != transient?.Id)) DrawAnnotation(dc, a, document.Source);
-        if (transient?.Kind == AnnotationKind.SolidRedaction) DrawAnnotation(dc, transient, document.Source);
+        var source = document.Source;
+        var crop = document.CropBounds;
+        var frame = new Rect(0, 0, document.Width, document.Height);
+        var masks = document.Annotations.Where(a => a.Id != transient?.Id).Append(transient)
+            .Where(a => a?.Kind == AnnotationKind.SolidRedaction)
+            .Select(a => new Redaction(CaptureDocument.RectFromPixels(a!.Bounds), a.Color)).ToArray();
+        dc.PushClip(new RectangleGeometry(frame));
+        if (width > 0 && (width < crop.Width || height < crop.Height))
+        {
+            // Cropping and masking must precede resampling. A clip on the scaled result is too late.
+            var input = crop == frame ? source : new CroppedBitmap(source, PixelsOf(crop));
+            dc.DrawImage(masks.Length == 0 ? input : MaskedThumbnail(input, crop, masks, width, height), crop);
+        }
+        else dc.DrawImage(source, frame);
+
+        void Layer(Annotation a)
+        {
+            if (a.Kind == AnnotationKind.Mosaic) DrawMosaic(dc, source, a, crop, masks);
+            else if (a.Kind != AnnotationKind.SolidRedaction) DrawAnnotation(dc, a);
+        }
+        foreach (var a in document.Annotations) if (a.Id != transient?.Id) Layer(a);
+        if (transient != null) Layer(transient);
+        foreach (var mask in masks) dc.DrawRectangle(new SolidColorBrush(mask.Opaque), null, mask.Area);
         dc.Pop();
     }
 
@@ -93,7 +112,7 @@ public static class DocumentRenderer
             case AnnotationKind.Highlight:
                 dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(75, a.Color.R, a.Color.G, a.Color.B)), null, bounds); break;
             case AnnotationKind.Mosaic:
-                if (source != null) DrawMosaic(dc, source, bounds, Math.Max(6, (int)(a.StrokeWidth * 3)));
+                if (source != null) DrawMosaic(dc, source, a, new Rect(0, 0, source.PixelWidth, source.PixelHeight), []);
                 break;
         }
     }
@@ -170,8 +189,67 @@ public static class DocumentRenderer
         return text;
     }
 
-    private static void DrawMosaic(DrawingContext dc, BitmapSource source, Rect area, int block)
+    private readonly record struct Redaction(Rect Area, Color Ink)
     {
+        public Color Opaque => Color.FromRgb(Ink.R, Ink.G, Ink.B);
+    }
+
+    private static Int32Rect PixelsOf(Rect r) => new((int)r.X, (int)r.Y, (int)r.Width, (int)r.Height);
+
+    // Average premultiplied, already censored pixels in bounded strips. A 1x1 thumbnail
+    // can cover 80 million input pixels, so even a single channel needs a 64-bit sum.
+    private static BitmapSource MaskedThumbnail(BitmapSource input, Rect crop, Redaction[] masks, int width, int height)
+    {
+        if (input.Format != PixelFormats.Pbgra32)
+            input = new FormatConvertedBitmap(input, PixelFormats.Pbgra32, null, 0);
+        int w = input.PixelWidth, h = input.PixelHeight;
+        int rows = Math.Min(h, 262144 / w);
+        var strip = new uint[rows * w];
+        var pixels = new byte[width * height * 4];
+        var sums = new long[width * 4];
+        int ty = 0, top = 0;
+        for (int first = 0; first < h; first += rows)
+        {
+            int count = Math.Min(rows, h - first);
+            input.CopyPixels(new Int32Rect(0, first, w, count), strip, w * 4, 0);
+            foreach (var mask in masks)
+            {
+                var overlap = Rect.Intersect(mask.Area, new Rect(crop.X, crop.Y + first, w, count));
+                if (overlap.IsEmpty || overlap.Width == 0) continue;
+                uint ink = 0xff000000u | (uint)mask.Ink.R << 16 | (uint)mask.Ink.G << 8 | mask.Ink.B;
+                int start = (int)(overlap.Top - crop.Y - first) * w + (int)(overlap.Left - crop.X);
+                for (int row = 0; row < overlap.Height; row++)
+                    Array.Fill(strip, ink, start + row * w, (int)overlap.Width);
+            }
+            for (int y = first; y < first + count; y++)
+            {
+                bool finish = y + 1 == (ty + 1) * h / height;
+                for (int x = 0, left = 0; x < width; x++)
+                {
+                    int right = (x + 1) * w / width, i = x * 4;
+                    for (int sx = left; sx < right; sx++)
+                    {
+                        uint p = strip[(y - first) * w + sx];
+                        sums[i] += p & 255; sums[i + 1] += (p >> 8) & 255;
+                        sums[i + 2] += (p >> 16) & 255; sums[i + 3] += p >> 24;
+                    }
+                    if (finish)
+                    {
+                        int n = (right - left) * (y + 1 - top);
+                        for (int c = i; c < i + 4; c++) pixels[ty * width * 4 + c] = (byte)((sums[c] + n / 2) / n);
+                    }
+                    left = right;
+                }
+                if (finish) { ty++; top = y + 1; Array.Clear(sums); }
+            }
+        }
+        return BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null, pixels, width * 4);
+    }
+
+    private static void DrawMosaic(DrawingContext dc, BitmapSource source, Annotation annotation, Rect crop, Redaction[] masks)
+    {
+        var area = annotation.Bounds;
+        int block = Math.Max(6, (int)(annotation.StrokeWidth * 3));
         area.Intersect(new Rect(0, 0, source.PixelWidth, source.PixelHeight));
         if (area.IsEmpty || area.Width < 1 || area.Height < 1) return;
         area = CaptureDocument.RectFromPixels(area);
@@ -182,8 +260,12 @@ public static class DocumentRenderer
         for (int x = (int)area.Left; x < (int)area.Right; x += block)
         {
             int w = Math.Min(block, (int)area.Right - x), h = Math.Min(block, (int)area.Bottom - y);
-            bgra.CopyPixels(new Int32Rect(x + w / 2, y + h / 2, 1, 1), sample, 4, 0);
-            dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(sample[3], sample[2], sample[1], sample[0])), null, new Rect(x, y, w, h));
+            int sx = Math.Clamp(x + w / 2, (int)crop.Left, (int)crop.Right - 1);
+            int sy = Math.Clamp(y + h / 2, (int)crop.Top, (int)crop.Bottom - 1);
+            bgra.CopyPixels(new Int32Rect(sx, sy, 1, 1), sample, 4, 0);
+            var color = Color.FromArgb(sample[3], sample[2], sample[1], sample[0]);
+            foreach (var mask in masks) if (mask.Area.Contains(sx + .5, sy + .5)) color = mask.Opaque;
+            dc.DrawRectangle(new SolidColorBrush(color), null, new Rect(x, y, w, h));
         }
     }
 

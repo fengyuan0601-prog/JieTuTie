@@ -18,6 +18,19 @@ internal static partial class Program
     [STAThread]
     public static int Main(string[] args)
     {
+        if (args.SequenceEqual(new[] { "--mosaic-bench" })) { RunMosaicBenchmark(); return 0; }
+        if (args.SequenceEqual(new[] { "--mosaic-only" }))
+        {
+            RunMosaicTests();
+            Console.WriteLine($"RESULT: {_passed} passed, {_failed} failed");
+            return _failed == 0 ? 0 : 1;
+        }
+        if (args.SequenceEqual(new[] { "--privacy-only" }))
+        {
+            RunPixelPrivacyTests();
+            Console.WriteLine($"RESULT: {_passed} passed, {_failed} failed");
+            return _failed == 0 ? 0 : 1;
+        }
         if(args.Contains("--scroll-composite-only")){RunScrollCompositeBufferTests();Console.WriteLine($"RESULT: {_passed} passed, {_failed} failed");return _failed==0?0:1;}
         var previewProbe=args.FirstOrDefault(a=>a.StartsWith("--scroll-preview-probe=",StringComparison.Ordinal));if(previewProbe!=null){RunScrollPreviewProbe(Path.GetFullPath(previewProbe.Substring("--scroll-preview-probe=".Length)));return 0;}
         var budgetProbe=args.FirstOrDefault(a=>a.StartsWith("--edit-budget-probe=",StringComparison.Ordinal));
@@ -57,6 +70,8 @@ internal static partial class Program
         RunSettingsReadTests();
         RunEditBudgetTests();
         RunPreviewTests();
+        RunPixelPrivacyTests();
+        RunMosaicTests();
         RunImageImportTests();
         RunImageImportBufferTests();
         RunPinRecoveryTests();

@@ -59,6 +59,7 @@ try {
         & (Join-Path $projectRoot 'tests\SourceRebuildSmoke.ps1')
         if (!$SkipInstaller) { & (Join-Path $projectRoot 'tests\InstallerOwnershipSmoke.ps1') -Nsis $Nsis }
         Invoke-Dotnet @('run','--project',(Join-Path $projectRoot 'tests\JieTuTie.Tests\JieTuTie.Tests.csproj'),'-c','Release')
+        Invoke-Dotnet @('run','--project',(Join-Path $projectRoot 'tests\CaptureBufferTests\CaptureBufferTests.csproj'),'-c','Release')
         $platformArgs = @('run','--project',(Join-Path $projectRoot 'tests\PlatformSmoke\PlatformSmoke.csproj'),'-c','Release')
         $platformArgs += @('--',$platformMode)
         Invoke-Dotnet $platformArgs

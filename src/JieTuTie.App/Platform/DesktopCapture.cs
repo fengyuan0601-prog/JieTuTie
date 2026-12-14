@@ -9,6 +9,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Interop;
 using JieTuTie.Core;
+using Lanes = System.Numerics.Vector<uint>;
 
 namespace JieTuTie.Platform;
 
@@ -79,17 +80,28 @@ public static class DesktopCapture
             var info = new NativeMethods.BITMAPINFO { Header = new NativeMethods.BITMAPINFOHEADER { Size = 40, Width = bounds.Width, Height = -bounds.Height, Planes = 1, BitCount = 32, SizeImage = (uint)length } };
             bitmap = NativeMethods.CreateDIBSection(screen, ref info, 0, out var bits, IntPtr.Zero, 0);
             if (bitmap == IntPtr.Zero || bits == IntPtr.Zero) throw new Win32Exception("无法创建截图像素缓冲区。");
-            previous = NativeMethods.SelectObject(memory, bitmap);
-            byte[] pixels = new byte[length]; Marshal.Copy(pixels, 0, bits, length);
+            var selected = NativeMethods.SelectObject(memory, bitmap);
+            if (selected == IntPtr.Zero || selected == new IntPtr(-1)) throw new Win32Exception("无法选择截图缓冲区。");
+            previous = selected;
+            // This top-down 32-bit DIB owns exactly length bytes through DeleteObject.
+            // Always clear gaps, and only read the bitmap after a successful flush.
+            Span<uint> pixels;
+            unsafe { pixels = new Span<uint>((void*)bits, length / sizeof(uint)); }
+            pixels.Clear();
             var intersections = GetMonitors().Select(m => Intersect(bounds, m.Bounds)).Where(r => r.Width > 0 && r.Height > 0).ToArray();
             foreach (var r in intersections)
                 if (!NativeMethods.BitBlt(memory, r.X - bounds.X, r.Y - bounds.Y, r.Width, r.Height, screen, r.X, r.Y, 0x00CC0020 | 0x40000000))
                     throw new Win32Exception(Marshal.GetLastWin32Error(), "桌面截图失败，请退出安全桌面后重试。");
-            NativeMethods.GdiFlush(); Marshal.Copy(bits, pixels, 0, length);
+            if (!NativeMethods.GdiFlush()) throw new Win32Exception("截图未能完整写入，请重试。");
             foreach (var r in intersections)
-                for (int y = r.Y - bounds.Y; y < r.Y - bounds.Y + r.Height; y++)
-                    for (int x = r.X - bounds.X; x < r.X - bounds.X + r.Width; x++) pixels[y * stride + x * 4 + 3] = 255;
-            var image = BitmapSource.Create(bounds.Width, bounds.Height, 96, 96, PixelFormats.Bgra32, null, pixels, stride); image.Freeze();
+            {
+                int start = checked((r.Y - bounds.Y) * bounds.Width + (r.X - bounds.X));
+                if (r.Width == bounds.Width) SetOpaque(pixels.Slice(start, r.Width * r.Height));
+                else for (int row = 0; row < r.Height; row++)
+                    SetOpaque(pixels.Slice(start + row * bounds.Width, r.Width));
+            }
+            var image = BitmapSource.Create(bounds.Width, bounds.Height, 96, 96, PixelFormats.Bgra32, null, bits, length, stride);
+            image.Freeze();
             return new CaptureResult(image, bounds);
         }
         finally
@@ -99,6 +111,15 @@ public static class DesktopCapture
             if (memory != IntPtr.Zero) NativeMethods.DeleteDC(memory);
             if (screen != IntPtr.Zero) NativeMethods.ReleaseDC(IntPtr.Zero, screen);
         }
+    }
+
+    private static void SetOpaque(Span<uint> pixels)
+    {
+        const uint alpha = 0xff000000;
+        var groups = MemoryMarshal.Cast<uint, Lanes>(pixels);
+        var mask = new Lanes(alpha);
+        for (int i = 0; i < groups.Length; i++) groups[i] |= mask;
+        for (int i = groups.Length * Lanes.Count; i < pixels.Length; i++) pixels[i] |= alpha;
     }
 
     internal static void ValidateBounds(Int32Rect bounds)

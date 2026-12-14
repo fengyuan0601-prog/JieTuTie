@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <Nullable>enable</Nullable>
+    <PlatformTarget>x64</PlatformTarget>
+    <AppPath>../../src/JieTuTie.App</AppPath>
+  </PropertyGroup>
+  <!-- Compile the actual capture algorithm against local arrays only.
+       NativeMethods.cs from the Windows application is deliberately excluded. -->
+  <ItemGroup>
+    <Compile Include="$(AppPath)/Core/Annotation.cs;$(AppPath)/Core/CaptureDocument.cs;$(AppPath)/Platform/DesktopCapture.cs" />
+  </ItemGroup>
+</Project>

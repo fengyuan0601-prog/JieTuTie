@@ -64,7 +64,7 @@ try {
     Invoke-CheckedDotnet @('restore',$app,'--locked-mode','-p:NuGetAudit=false','--verbosity','minimal')
     Invoke-CheckedDotnet @('build',$app,'-c','Release','--no-restore','--verbosity','minimal')
     $report.steps.Add('app build')
-    $suites=@('JieTuTie.Tests','PlatformSmoke')
+    $suites=@('JieTuTie.Tests','CaptureBufferTests','PlatformSmoke')
     if ($Suite -eq 'Full') { $suites+=@('OcrSmoke','JieTuTie.IntegrationTests') }
     foreach ($name in $suites) {
         $project=Join-Path $projectRoot ("tests\$name\$name.csproj")

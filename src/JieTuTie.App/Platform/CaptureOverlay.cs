@@ -109,8 +109,18 @@ public static partial class CaptureOverlay
             else{Draft=null;Selected=original;original=null;annotationPoints.Clear();}
             Message="当前拖动已取消，可继续操作。";Refresh();
         }
-        internal void Key(KeyEventArgs e)
-            => HandleKey(e, Keyboard.Modifiers, Keyboard.FocusedElement);
+        internal bool CanEditSelection => !Done && !Busy && !Dragging && HasSelection;
+        internal bool CanApplyHistory(bool redo)
+            => CanEditSelection && (redo ? Document?.CanRedo : Document?.CanUndo) == true;
+
+        internal void ApplyHistory(bool redo)
+        {
+            if (!CanApplyHistory(redo) || !CommitTextEditors()) return;
+            if (redo) Document!.Redo();
+            else Document!.Undo();
+            Selected = null;
+            Refresh();
+        }
 
         internal void HandleKey(KeyEventArgs e, ModifierKeys modifiers, IInputElement? focused)
         {
@@ -118,7 +128,7 @@ public static partial class CaptureOverlay
             bool control = (modifiers & ModifierKeys.Control) != 0;
             if (Dragging)
             {
-                if (e.Key == System.Windows.Input.Key.Escape && Document != null)
+                if (e.Key == Key.Escape && Document != null)
                 {
                     e.Handled = true;
                     CancelGesture();
@@ -127,11 +137,11 @@ public static partial class CaptureOverlay
                     return;
                 }
 
-                if (e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Delete or
-                    System.Windows.Input.Key.Left or System.Windows.Input.Key.Right or
-                    System.Windows.Input.Key.Up or System.Windows.Input.Key.Down ||
-                    (control && e.Key is (System.Windows.Input.Key.C or System.Windows.Input.Key.S or
-                        System.Windows.Input.Key.T or System.Windows.Input.Key.Z or System.Windows.Input.Key.Y)))
+                if (e.Key is Key.Enter or Key.Delete or
+                    Key.Left or Key.Right or
+                    Key.Up or Key.Down ||
+                    (control && e.Key is (Key.C or Key.S or
+                        Key.T or Key.Z or Key.Y)))
                 {
                     e.Handled = true;
                     Message = "请先完成当前拖动，或按 Esc 取消。";
@@ -139,19 +149,24 @@ public static partial class CaptureOverlay
                     return;
                 }
             }
+            if (e.Key is Key.LeftCtrl or Key.RightCtrl) return;
+            if (control && e.Key is Key.Z or Key.Y)
+            {
+                e.Handled = true;
+                ApplyHistory(e.Key == Key.Y);
+                return;
+            }
             if (!CommitTextEditors()) { e.Handled = true; return; }
-            if (Document != null && e.Key == System.Windows.Input.Key.Escape && Tool != "选择") { e.Handled = true; SetTool("选择"); return; }
-            if (e.Key == System.Windows.Input.Key.Escape) { e.Handled = true; Finish(false); return; }
-            if (e.Key == System.Windows.Input.Key.Enter && focused is not Button) { e.Handled = true; if (ShowActions && HasSelection) _ = CopyAsync(); else if (!ShowActions) RequestScroll(); return; }
-            if (ShowActions && e.Key == System.Windows.Input.Key.C && control) { e.Handled = true; _ = CopyAsync(); return; }
-            if (ShowActions && e.Key == System.Windows.Input.Key.T && control && HasSelection) { e.Handled = true; RequestPin(); return; }
-            if (ShowActions && e.Key == System.Windows.Input.Key.S && control && HasSelection) { e.Handled = true; (Window.GetWindow(e.OriginalSource as DependencyObject) as OverlayWindow ?? Windows.FirstOrDefault())?.SaveSelection(); return; }
-            if (Document != null && control && e.Key == System.Windows.Input.Key.Z) { e.Handled = true; Document.Undo(); Selected = null; Refresh(); return; }
-            if (Document != null && control && e.Key == System.Windows.Input.Key.Y) { e.Handled = true; Document.Redo(); Selected = null; Refresh(); return; }
-            if (Document != null && e.Key == System.Windows.Input.Key.Delete && Selected != null) { e.Handled = true; Document.Delete(Selected.Id); Selected = null; Refresh(); return; }
+            if (Document != null && e.Key == Key.Escape && Tool != "选择") { e.Handled = true; SetTool("选择"); return; }
+            if (e.Key == Key.Escape) { e.Handled = true; Finish(false); return; }
+            if (e.Key == Key.Enter && focused is not Button) { e.Handled = true; if (ShowActions && HasSelection) _ = CopyAsync(); else if (!ShowActions) RequestScroll(); return; }
+            if (ShowActions && e.Key == Key.C && control) { e.Handled = true; _ = CopyAsync(); return; }
+            if (ShowActions && e.Key == Key.T && control && HasSelection) { e.Handled = true; RequestPin(); return; }
+            if (ShowActions && e.Key == Key.S && control && HasSelection) { e.Handled = true; (Window.GetWindow(e.OriginalSource as DependencyObject) as OverlayWindow ?? Windows.FirstOrDefault())?.SaveSelection(); return; }
+            if (Document != null && e.Key == Key.Delete && Selected != null) { e.Handled = true; Document.Delete(Selected.Id); Selected = null; Refresh(); return; }
             if (Document != null) return;
-            int dx = e.Key == System.Windows.Input.Key.Left ? -1 : e.Key == System.Windows.Input.Key.Right ? 1 : 0;
-            int dy = e.Key == System.Windows.Input.Key.Up ? -1 : e.Key == System.Windows.Input.Key.Down ? 1 : 0;
+            int dx = e.Key == Key.Left ? -1 : e.Key == Key.Right ? 1 : 0;
+            int dy = e.Key == Key.Up ? -1 : e.Key == Key.Down ? 1 : 0;
             if (dx == 0 && dy == 0 || Selection.Width <= 0) return;
             HasSelection = true; e.Handled = true;
             var r = Selection;
@@ -188,6 +203,7 @@ public static partial class CaptureOverlay
         internal Point DocumentPoint(Point physical) => new(Math.Clamp(physical.X - Selection.X, 0, Selection.Width), Math.Clamp(physical.Y - Selection.Y, 0, Selection.Height));
         internal void SetColor(Color color)
         {
+            if (!CanEditSelection || !CommitTextEditors()) return;
             AnnotationColor=color;
             if (Document != null && Selected != null && Document.Annotations.FirstOrDefault(a => a.Id == Selected.Id) is { } current)
             {
@@ -339,25 +355,25 @@ public static partial class CaptureOverlay
             var image = new CroppedBitmap(session.Frame.Image, new Int32Rect(monitor.Bounds.X - session.Frame.Bounds.X, monitor.Bounds.Y - session.Frame.Bounds.Y, monitor.Bounds.Width, monitor.Bounds.Height)); image.Freeze();
             Surface = new OverlaySurface(session, monitor, image);
             buttons = new WrapPanel { Orientation = Orientation.Horizontal };
-            Button Add(string label, string hint, Action action,bool commitText=true,Func<bool>? canExecute=null)
+            Button Add(string label, string hint, Action action, bool cancel = false)
             {
                 var b = new Button { Content = label, ToolTip = hint, MinWidth = 44, Height = 32, Margin = new Thickness(2), Padding = new Thickness(7, 2, 7, 2) };
-                b.Click += (_, _) => { if(canExecute!=null&&!canExecute())return;if(!commitText||(CommitTextEditor()&&session.CommitTextEditors()))action(); };
+                b.Click += (_, _) => { if (cancel || session.CanEditSelection) action(); };
                 buttons.Children.Add(b); return b;
             }
             foreach (string name in new[] { "选择", "矩形", "椭圆", "箭头", "画笔", "文字", "编号", "高亮", "马赛克", "遮挡" })
                 toolButtons[name] = Add(name, name == "马赛克" ? "马赛克仅为视觉效果；隐藏敏感内容请使用实色遮挡" : "在选区直接使用" + name, () => session.SetTool(name));
             Add("红", "标注颜色：红色", () => session.SetColor(Color.FromRgb(240,82,82)));
             Add("黑", "标注颜色：深色", () => session.SetColor(Color.FromRgb(23,35,61)));
-            undoHistory=Add("撤销", "撤销 (Ctrl+Z)", () => { session.Document?.Undo(); session.Selected=null; session.Refresh(); },canExecute:()=>CanApplyHistory(false));
-            redoHistory=Add("重做", "重做 (Ctrl+Y)", () => { session.Document?.Redo(); session.Selected=null; session.Refresh(); },canExecute:()=>CanApplyHistory(true));
+            undoHistory = Add("撤销", "撤销 (Ctrl+Z)", () => session.ApplyHistory(false));
+            redoHistory = Add("重做", "重做 (Ctrl+Y)", () => session.ApplyHistory(true));
             ToolTipService.SetShowOnDisabled(undoHistory,true);ToolTipService.SetShowOnDisabled(redoHistory,true);
             Add("更多编辑", "进入完整编辑器", () => session.Finish(true));
             Add("长截图", "从未标注的选区开始纵向长截图", session.RequestScroll);
             Add("保存", "另存为 (Ctrl+S)", SaveSelection);
             Add("复制", "复制合成选区 (Ctrl+C / Enter)", () => _ = session.CopyAsync());
             Add("贴图", "贴到桌面 (Ctrl+T)", session.RequestPin);
-            Add("取消", "取消截图 (Esc)", () => session.Finish(false),false);
+            Add("取消", "取消截图 (Esc)", () => session.Finish(false), cancel: true);
             selectionSize=new TextBlock{FontSize=12,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(10,2,6,2),Foreground=Brushes.DimGray,ToolTip="所选区域的像素尺寸；预览缩放不改变导出像素。"};if(Application.Current?.Resources["Muted"] is Brush)selectionSize.SetResourceReference(TextBlock.ForegroundProperty,"Muted");buttons.Children.Add(selectionSize);
             toolbar = new Border { Background = Brushes.White,BorderBrush=Brushes.LightGray,BorderThickness=new Thickness(1),CornerRadius = new CornerRadius(10), Padding = new Thickness(6), Child = buttons, Visibility = Visibility.Collapsed };
             if(Application.Current?.Resources["Card"] is Brush){toolbar.SetResourceReference(Border.BackgroundProperty,"Card");toolbar.SetResourceReference(Border.BorderBrushProperty,"Line");}
@@ -369,7 +385,7 @@ public static partial class CaptureOverlay
                 NativeMethods.SetWindowPos(hwnd, new IntPtr(-1), monitor.Bounds.X, monitor.Bounds.Y, monitor.Bounds.Width, monitor.Bounds.Height, 0x0010);
                 hwndSource = HwndSource.FromHwnd(hwnd); hwndSource?.AddHook(WndProc); positioned = true;
             };
-            PreviewKeyDown += (_, e) => session.Key(e);
+            PreviewKeyDown += (_, e) => session.HandleKey(e, Keyboard.Modifiers, Keyboard.FocusedElement);
             MouseLeftButtonDown += (_, e) =>
             {
                 if(session.Document != null && !DesktopCapture.Contains(session.Selection,DesktopCapture.GetCursorPosition())) { session.Selected=null;session.Refresh();e.Handled=true;return; }
@@ -385,11 +401,9 @@ public static partial class CaptureOverlay
             Closed += (_, _) => { RemoveTextEditor();hwndSource?.RemoveHook(WndProc); if (!session.Done) session.Finish(false); };
         }
         private readonly Button undoHistory,redoHistory;
-        private bool CanApplyHistory(bool redo)
-            =>!session.Done&&!session.Busy&&!session.Dragging&&((redo?session.Document?.CanRedo:session.Document?.CanUndo)==true);
         private void UpdateHistoryAction(Button button,bool redo)
         {
-            bool available=CanApplyHistory(redo);button.IsEnabled=available;string action=redo?"重做":"撤销";
+            bool available=session.CanApplyHistory(redo);button.IsEnabled=available;string action=redo?"重做":"撤销";
             string help=session.Done?"本次截图已结束。":session.Busy?"正在输出，请稍候再操作。":session.Dragging?"请先完成当前拖动，或按 Esc 取消。":available?(redo?"Ctrl+Y · 重做一步；文字输入会先尝试提交。":"Ctrl+Z · 撤销一步；文字输入会先尝试提交。"):"当前没有可"+action+"的标注；未完成文字仍保留，可在输入框中编辑或取消。";
             button.ToolTip=help;Ui.Describe(button,action+"选区标注",help);AutomationProperties.SetItemStatus(button,available?"可"+action+"选区标注":"当前不可"+action+"："+help);
         }

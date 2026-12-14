@@ -192,6 +192,7 @@ public static class DocumentRenderer
     private readonly record struct Redaction(Rect Area, Color Ink)
     {
         public Color Opaque => Color.FromRgb(Ink.R, Ink.G, Ink.B);
+        public uint Bgra => 0xff000000u | (uint)Ink.R << 16 | (uint)Ink.G << 8 | Ink.B;
     }
 
     private static Int32Rect PixelsOf(Rect r) => new((int)r.X, (int)r.Y, (int)r.Width, (int)r.Height);
@@ -216,10 +217,9 @@ public static class DocumentRenderer
             {
                 var overlap = Rect.Intersect(mask.Area, new Rect(crop.X, crop.Y + first, w, count));
                 if (overlap.IsEmpty || overlap.Width == 0) continue;
-                uint ink = 0xff000000u | (uint)mask.Ink.R << 16 | (uint)mask.Ink.G << 8 | mask.Ink.B;
                 int start = (int)(overlap.Top - crop.Y - first) * w + (int)(overlap.Left - crop.X);
                 for (int row = 0; row < overlap.Height; row++)
-                    Array.Fill(strip, ink, start + row * w, (int)overlap.Width);
+                    Array.Fill(strip, mask.Bgra, start + row * w, (int)overlap.Width);
             }
             for (int y = first; y < first + count; y++)
             {
@@ -255,18 +255,36 @@ public static class DocumentRenderer
         area = CaptureDocument.RectFromPixels(area);
         block = Math.Max(block, (int)Math.Ceiling(Math.Sqrt(area.Width * area.Height / 100000.0)));
         BitmapSource bgra = source.Format == PixelFormats.Bgra32 ? source : new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
-        var sample = new byte[4];
-        for (int y = (int)area.Top; y < (int)area.Bottom; y += block)
-        for (int x = (int)area.Left; x < (int)area.Right; x += block)
+        // Include the center of a short final cell and sample only retained source pixels.
+        int[] Centers(int start, int end, int min, int max)
         {
-            int w = Math.Min(block, (int)area.Right - x), h = Math.Min(block, (int)area.Bottom - y);
-            int sx = Math.Clamp(x + w / 2, (int)crop.Left, (int)crop.Right - 1);
-            int sy = Math.Clamp(y + h / 2, (int)crop.Top, (int)crop.Bottom - 1);
-            bgra.CopyPixels(new Int32Rect(sx, sy, 1, 1), sample, 4, 0);
-            var color = Color.FromArgb(sample[3], sample[2], sample[1], sample[0]);
-            foreach (var mask in masks) if (mask.Area.Contains(sx + .5, sy + .5)) color = mask.Opaque;
-            dc.DrawRectangle(new SolidColorBrush(color), null, new Rect(x, y, w, h));
+            var points = new int[(end - start + block - 1) / block];
+            for (int i = 0; i < points.Length; i++, start += block)
+                points[i] = Math.Clamp(start + Math.Min(block, end - start) / 2, min, max - 1);
+            return points;
         }
+        var xs = Centers((int)area.Left, (int)area.Right, (int)crop.Left, (int)crop.Right);
+        var ys = Centers((int)area.Top, (int)area.Bottom, (int)crop.Top, (int)crop.Bottom);
+        var row = new uint[xs[^1] - xs[0] + 1];
+        var cells = new uint[xs.Length * ys.Length];
+        for (int i = 0; i < ys.Length; i++)
+        {
+            bgra.CopyPixels(new Int32Rect(xs[0], ys[i], row.Length, 1), row, row.Length * 4, 0);
+            foreach (var mask in masks)
+            {
+                if (ys[i] < mask.Area.Top || ys[i] >= mask.Area.Bottom) continue;
+                int left = Math.Max(xs[0], (int)mask.Area.Left), right = Math.Min(xs[^1] + 1, (int)mask.Area.Right);
+                if (left < right) Array.Fill(row, mask.Bgra, left - xs[0], right - left);
+            }
+            for (int j = 0; j < xs.Length; j++) cells[i * xs.Length + j] = row[xs[j] - xs[0]];
+        }
+        var grid = BitmapSource.Create(xs.Length, ys.Length, 96, 96, PixelFormats.Bgra32, null, cells, xs.Length * 4);
+        var layer = new DrawingGroup { ClipGeometry = new RectangleGeometry(area) };
+        RenderOptions.SetBitmapScalingMode(layer, BitmapScalingMode.NearestNeighbor);
+        using (var context = layer.Open())
+            context.DrawImage(grid, new Rect(area.X, area.Y, xs.Length * block, ys.Length * block));
+        layer.Freeze();
+        dc.DrawDrawing(layer);
     }
 
     public static Annotation? HitTest(CaptureDocument document, Point point, double tolerance = 6)

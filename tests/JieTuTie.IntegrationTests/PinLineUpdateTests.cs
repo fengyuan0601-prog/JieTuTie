@@ -56,6 +56,23 @@ internal static partial class Program
                 int reused = rows.Where((row, i) => ReferenceEquals(row, overlay.Children[i])).Count();
                 Console.WriteLine($"{theme}: status={status}, original rows={reused}/{rows.Length}");
                 Set(pin, "CopyText", (Func<string, Func<bool>, Task<bool>>)((_, current) => Task.FromResult(current())));
+                var statusProperty = System.ComponentModel.DependencyPropertyDescriptor.FromProperty(
+                    AutomationProperties.ItemStatusProperty, typeof(MenuItem))!;
+                var feedback = new System.Collections.Generic.List<string>();
+                EventHandler observe = (_, _) => feedback.Add(AutomationProperties.GetItemStatus(menu));
+                statusProperty.AddValueChanged(menu, observe);
+                try
+                {
+                    AwaitInProcess(Line(0));
+                    Set(pin, "CopyText", (Func<string, Func<bool>, Task<bool>>)((_, _) => Task.FromResult(false)));
+                    AwaitInProcess(Line(1));
+                    Set(pin, "CopyText", (Func<string, Func<bool>, Task<bool>>)((_, current) => Task.FromResult(current())));
+                    AwaitInProcess(Line(2));
+                }
+                finally { statusProperty.RemoveValueChanged(menu, observe); }
+                Check(feedback.Count == 3 && feedback[0].Contains("已复制第 1 行") &&
+                    feedback[1].Contains("失败") && feedback[2].Contains("已复制第 3 行"),
+                    theme + " an immediate copy result updates the menu once without a transient wait status");
                 int[] order = { 0, 59, 27, 0, 27, 36, 9, 36, 36, 59 };
                 foreach (int i in order) AwaitInProcess(Line(i));
                 var badge = Field<Border>(pin, "copyFeedbackBadge");

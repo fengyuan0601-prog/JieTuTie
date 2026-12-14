@@ -141,10 +141,16 @@ public sealed partial class PinWindow:Window
         selectedOcrLine = line;
         lineCopyState = LineCopyState.Copying;
         bool Current()=>!closed&&copyGeneration==generation&&selecting&&Document.Revision==revision&&ReferenceEquals(ocr,result)&&result.Revision==revision;
-        SetOcrFeedback($"正在复制第 {index+1} 行…",false);RefreshHighlight(index);
         try
         {
-            bool copied=await CopyText(line.Text,Current);if(!Current())return;
+            var write = CopyText(line.Text, Current);
+            if (!write.IsCompleted && Current())
+            {
+                SetOcrFeedback($"正在复制第 {index+1} 行…", false);
+                RefreshHighlight(index);
+            }
+            bool copied = await write;
+            if (!Current()) return;
             lineCopyState=copied?LineCopyState.Copied:LineCopyState.Failed;
             SetOcrFeedback(copied?$"已复制第 {index+1} 行文字。":"文字复制失败，点击此行可重试。");
         }

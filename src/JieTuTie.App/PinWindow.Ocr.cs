@@ -26,7 +26,7 @@ public sealed partial class PinWindow
         textMenu.IsChecked=selecting;textMenu.Header=recognizing?(cancelling?"正在取消…":"取消文字识别"):selecting?"退出选字":"选择文字";textMenu.IsEnabled=!closed&&!cancelling;
         textMenu.ToolTip=string.IsNullOrEmpty(ocrStatus)?"在本机识别文字行，进入选字后可点击行框复制。":ocrStatus;AutomationProperties.SetItemStatus(textMenu,ocrStatus);
     }
-    private void SetOcrFeedback(string message,bool notify=true){ocrStatus=message;UpdateMenus();if(notify)Notify(message);}
+    private void SetOcrFeedback(string message,bool notify=true){ocrStatus=message;UpdateTextMenu();if(notify)Notify(message);}
     private int highlightedRow = -1;
 
     // Reflow on recognition and zoom. A copy only changes the old and new row
@@ -97,9 +97,13 @@ public sealed partial class PinWindow
         var label = (TextBlock)copyFeedbackBadge.Child;
         bool error = lineCopyState == LineCopyState.Failed;
         label.Text = lineCopyState == LineCopyState.Copying ? "正在复制…" : error ? "复制失败" : "已复制";
-        label.SetResourceReference(TextBlock.ForegroundProperty, error ? "Error" : "SelectedText");
-        copyFeedbackBadge.SetResourceReference(Border.BackgroundProperty, error ? "ErrorFill" : "SelectedFill");
-        copyFeedbackBadge.SetResourceReference(Border.BorderBrushProperty, error ? "Error" : "Accent");
+        if (copyFeedbackBadge.Tag is not bool previous || previous != error)
+        {
+            copyFeedbackBadge.Tag = error;
+            label.SetResourceReference(TextBlock.ForegroundProperty, error ? "Error" : "SelectedText");
+            copyFeedbackBadge.SetResourceReference(Border.BackgroundProperty, error ? "ErrorFill" : "SelectedFill");
+            copyFeedbackBadge.SetResourceReference(Border.BorderBrushProperty, error ? "Error" : "Accent");
+        }
         UpdateCopyBadgePlacement();
     }
     private void UpdateCopyBadgePlacement()

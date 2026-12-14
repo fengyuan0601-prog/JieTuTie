@@ -19,6 +19,12 @@ internal static partial class Program
     public static int Main(string[] args)
     {
         if (args.SequenceEqual(new[] { "--mosaic-bench" })) { RunMosaicBenchmark(); return 0; }
+        if (args.SequenceEqual(new[] { "--stroke-only" }))
+        {
+            RunFreehandRenderTests();
+            Console.WriteLine($"RESULT: {_passed} passed, {_failed} failed");
+            return _failed == 0 ? 0 : 1;
+        }
         if (args.SequenceEqual(new[] { "--mosaic-only" }))
         {
             RunMosaicTests();

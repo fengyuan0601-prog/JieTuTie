@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
-using System.Collections;
-using System.Collections.Generic;
+using System.Buffers;
 using System.Globalization;
 using System.Linq;
 using System.Windows;
@@ -79,7 +78,7 @@ public static class DocumentRenderer
     {
         var brush = new SolidColorBrush(a.Color);
         var pen = new Pen(brush, a.StrokeWidth) { StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round, LineJoin = PenLineJoin.Round };
-        // A freehand path uses its points directly; computing its bounds scans them four times.
+        // Draft paths can still grow between paints.
         var bounds = a.Kind == AnnotationKind.Freehand ? Rect.Empty : a.Bounds;
         switch (a.Kind)
         {
@@ -94,11 +93,7 @@ public static class DocumentRenderer
                 break;
             case AnnotationKind.Freehand:
                 if (a.Points.Count == 1) dc.DrawEllipse(brush, null, a.Points[0], a.StrokeWidth / 2, a.StrokeWidth / 2);
-                else if (a.Points.Count > 1)
-                {
-                    var g = new StreamGeometry(); using (var c = g.Open()) { c.BeginFigure(a.Points[0], false, false); c.PolyLineTo(new PointTail(a.Points), true, false); }
-                    g.Freeze(); dc.DrawGeometry(null, pen, g);
-                }
+                else if (a.Points.Count > 1) dc.DrawGeometry(null, pen, a.FrozenInk ?? DraftInk(a));
                 break;
             case AnnotationKind.Text:
                 dc.DrawText(a.CreateText(), a.Start); break;
@@ -117,35 +112,25 @@ public static class DocumentRenderer
         }
     }
 
-    // WPF consumes these points synchronously into the frozen geometry. This short-lived view
-    // avoids a second full point array while leaving committed document snapshots independent.
-    private sealed class PointTail : IList<Point>
+    private static StreamGeometry DraftInk(Annotation stroke)
     {
-        private readonly IReadOnlyList<Point> points;
-        public PointTail(IReadOnlyList<Point> points) { this.points = points; Count = points.Count - 1; }
-        public int Count { get; }
-        public bool IsReadOnly => true;
-        public Point this[int index]
+        var points = stroke.Points;
+        var geometry = new StreamGeometry();
+        var buffer = ArrayPool<Point>.Shared.Rent(Math.Min(2048, points.Count - 1));
+        try
         {
-            get => index >= 0 && index < Count ? points[index + 1] : throw new ArgumentOutOfRangeException(nameof(index));
-            set => throw new NotSupportedException();
+            using var ctx = geometry.Open();
+            ctx.BeginFigure(points[0], false, false);
+            for (int i = 1; i < points.Count;)
+            {
+                int count = Math.Min(points.Count - i, buffer.Length);
+                for (int j = 0; j < count; j++) buffer[j] = points[i++];
+                ctx.PolyLineTo(new ArraySegment<Point>(buffer, 0, count), true, false);
+            }
         }
-        public int IndexOf(Point item) { for (int i = 0; i < Count; i++) if (this[i] == item) return i; return -1; }
-        public bool Contains(Point item) => IndexOf(item) >= 0;
-        public void CopyTo(Point[] array, int arrayIndex)
-        {
-            ArgumentNullException.ThrowIfNull(array);
-            if (arrayIndex < 0 || arrayIndex > array.Length) throw new ArgumentOutOfRangeException(nameof(arrayIndex));
-            if (array.Length - arrayIndex < Count) throw new ArgumentException("目标点数组空间不足。", nameof(array));
-            for (int i = 0; i < Count; i++) array[arrayIndex + i] = this[i];
-        }
-        public IEnumerator<Point> GetEnumerator() { for (int i = 0; i < Count; i++) yield return this[i]; }
-        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
-        public void Add(Point item) => throw new NotSupportedException();
-        public void Clear() => throw new NotSupportedException();
-        public void Insert(int index, Point item) => throw new NotSupportedException();
-        public bool Remove(Point item) => throw new NotSupportedException();
-        public void RemoveAt(int index) => throw new NotSupportedException();
+        finally { ArrayPool<Point>.Shared.Return(buffer, clearArray: true); }
+        geometry.Freeze();
+        return geometry;
     }
 
     private static StreamGeometry? CreateArrowHead(Annotation annotation)
@@ -306,7 +291,12 @@ public static class DocumentRenderer
                 continue;
             }
             var b = a.Bounds; b.Inflate(t, t); if (!b.Contains(point)) continue;
-            if (a.Kind == AnnotationKind.Freehand && a.Points.Count > 1 && !a.Points.Zip(a.Points.Skip(1), (p, q) => Distance(point, p, q)).Any(d => d <= t)) continue;
+            if (a.Kind == AnnotationKind.Freehand && a.Points.Count > 1)
+            {
+                for (int segment = 1; segment < a.Points.Count; segment++)
+                    if (Distance(point, a.Points[segment - 1], a.Points[segment]) <= t) return a;
+                continue;
+            }
             if (a.Kind == AnnotationKind.Rectangle)
             {
                 var inner = a.Bounds; inner.Inflate(-Math.Min(t, inner.Width / 2), -Math.Min(t, inner.Height / 2));

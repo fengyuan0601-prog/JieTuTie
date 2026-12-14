@@ -40,16 +40,76 @@ public sealed record Annotation
                 return new Rect(Start.X - size / 2, Start.Y - size / 2, size, size);
             }
             if (Kind == AnnotationKind.Freehand && Points.Count > 0)
-                return new Rect(new Point(Points.Min(p => p.X), Points.Min(p => p.Y)), new Point(Points.Max(p => p.X), Points.Max(p => p.Y)));
+            {
+                var (min, max) = Points is Stroke stroke ? stroke.Limits : Extrema(Points);
+                return new Rect(min, max);
+            }
             return new Rect(Start, End);
         }
     }
+
+    private static (Point Min, Point Max) Extrema(IReadOnlyList<Point> points)
+    {
+        var min = points[0];
+        var max = min;
+        for (int i = 1; i < points.Count; i++)
+        {
+            var p = points[i];
+            min = new Point(Math.Min(min.X, p.X), Math.Min(min.Y, p.Y));
+            max = new Point(Math.Max(max.X, p.X), Math.Max(max.Y, p.Y));
+        }
+        return (min, max);
+    }
+
+    // A drag reads a committed immutable path. Translation and positive per-axis
+    // scale preserve extrema. Flatten on commit or composition, never chain views.
+    private sealed class Stroke(Point[] samples, (Point Min, Point Max) extrema, Func<Point, Point>? map = null) : IReadOnlyList<Point>
+    {
+        public int Count => samples.Length;
+        public Point this[int i] => map == null ? samples[i] : map(samples[i]);
+        public (Point, Point) Limits => map == null ? extrema : (map(extrema.Min), map(extrema.Max));
+        public IEnumerator<Point> GetEnumerator() { for (int i = 0; i < Count; i++) yield return this[i]; }
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+
+        public static IReadOnlyList<Point> Freeze(IReadOnlyList<Point> source, Func<Point, Point>? transform = null)
+        {
+            if (source.Count == 0) return Array.Empty<Point>();
+            if (source is Stroke path && path.IsFlat) return path.Project(transform);
+            var copy = new Point[source.Count];
+            for (int i = 0; i < copy.Length; i++)
+                copy[i] = transform == null ? source[i] : transform(source[i]);
+            return new Stroke(copy, Extrema(copy));
+        }
+
+        private bool IsFlat => map == null;
+        private Stroke Project(Func<Point, Point>? transform) => transform == null ? this : new Stroke(samples, extrema, transform);
+        private WeakReference<StreamGeometry>? geometry;
+
+        // Keep the exact sampled coordinates. Translating a previous WPF drawing
+        // can round its antialiased edges differently from the committed output.
+        public StreamGeometry? Ink()
+        {
+            if (!IsFlat || Count < 2) return null;
+            if (geometry != null && geometry.TryGetTarget(out var existing)) return existing;
+            var shape = new StreamGeometry();
+            using (var ctx = shape.Open())
+            {
+                ctx.BeginFigure(samples[0], false, false);
+                ctx.PolyLineTo(new ArraySegment<Point>(samples, 1, Count - 1), true, false);
+            }
+            shape.Freeze();
+            geometry = new(shape);
+            return shape;
+        }
+    }
+
+    internal StreamGeometry? FrozenInk => (Points as Stroke)?.Ink();
 
     public Annotation Translate(Vector offset) => this with
     {
         Start = Start + offset,
         End = End + offset,
-        Points = Array.AsReadOnly(Points.Select(p => p + offset).ToArray())
+        Points = Stroke.Freeze(Points, p => p + offset)
     };
 
     /// <summary>Resize from the displayed bottom-right handle, keeping the top-left anchor fixed.</summary>
@@ -70,7 +130,7 @@ public sealed record Annotation
         }
         Point ScalePoint(Point p) => new(b.Left + (p.X - b.Left) * sx, b.Top + (p.Y - b.Top) * sy);
         if (Kind == AnnotationKind.Freehand)
-            return this with { Start = ScalePoint(Start), End = ScalePoint(End), Points = Array.AsReadOnly(Points.Select(ScalePoint).ToArray()) };
+            return this with { Start = ScalePoint(Start), End = ScalePoint(End), Points = Stroke.Freeze(Points, ScalePoint) };
         if (Kind == AnnotationKind.Arrow)
         {
             Point ArrowPoint(Point p)
@@ -90,7 +150,7 @@ public sealed record Annotation
         new Typeface(new FontFamily("Microsoft YaHei UI, Segoe UI"), FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
         Math.Clamp(FontSize, 6, 512), brush ?? new SolidColorBrush(Color), 1.0);
 
-    internal Annotation Snapshot() => this with { Points = Array.AsReadOnly(Points.ToArray()), Text = Text ?? "" };
+    internal Annotation Snapshot() => this with { Points = Stroke.Freeze(Points), Text = Text ?? "" };
 
     internal bool SameContent(Annotation other)=>Id==other.Id&&Kind==other.Kind&&Start==other.Start&&End==other.End&&Color==other.Color&&StrokeWidth==other.StrokeWidth&&FontSize==other.FontSize&&Number==other.Number&&string.Equals(Text??"",other.Text??"",StringComparison.Ordinal)&&Points.SequenceEqual(other.Points);
 

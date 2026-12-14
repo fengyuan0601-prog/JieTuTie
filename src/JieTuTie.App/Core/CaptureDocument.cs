@@ -20,7 +20,11 @@ public sealed class CaptureDocument
     private readonly List<Annotation> _annotations = new();
     private readonly List<Edit> _undo = new();
     private readonly List<Edit> _redo = new();
-    private readonly ReadOnlyCollection<Annotation> _view;
+    // The default ReadOnlyCollection exposes its writable backing list via SyncRoot.
+    private sealed class View(List<Annotation> items) : ReadOnlyCollection<Annotation>(items), System.Collections.ICollection
+    {
+        object System.Collections.ICollection.SyncRoot => this;
+    }
     private readonly long annotationBudgetBytes,historyBudgetBytes;
     private long annotationBytes,historyBytes;
     private readonly record struct Edit(int Index, Annotation? Before, Annotation? After, Rect Crop, long Charge = 0)
@@ -40,7 +44,7 @@ public sealed class CaptureDocument
         Source = source;
         SourceKind = sourceKind;
         CropBounds = new Rect(0, 0, Width, Height);
-        _view = _annotations.AsReadOnly();
+        Annotations = new View(_annotations);
     }
 
     public Guid Id { get; } = Guid.NewGuid();
@@ -49,7 +53,7 @@ public sealed class CaptureDocument
     public int Width => Source.PixelWidth;
     public int Height => Source.PixelHeight;
     public long Revision { get; private set; }
-    public IReadOnlyList<Annotation> Annotations => _view;
+    public IReadOnlyList<Annotation> Annotations { get; }
     public Rect CropBounds { get; private set; }
     public bool CanUndo => _undo.Count > 0;
     public bool CanRedo => _redo.Count > 0;

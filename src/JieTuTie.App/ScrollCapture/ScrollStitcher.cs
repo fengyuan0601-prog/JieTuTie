@@ -133,8 +133,7 @@ public sealed class ScrollStitcher
             if (frame.PixelWidth != Width || frame.PixelHeight != FrameHeight)
                 return NoMatch("选区尺寸发生变化，已暂停。可保存当前有效部分。");
             byte[] next = Read(frame);
-            var unchanged = ComparePixels(_last, next, 0, cancellationToken);
-            if (unchanged.Mean == 0)
+            if (EqualOverlap(next, 0, cancellationToken))
             {
                 LastConfidence = 1; LastMessage = "画面未变化，等待继续滚动。"; return AppendResult.Unchanged;
             }
@@ -145,30 +144,34 @@ public sealed class ScrollStitcher
             int maxOffset = Math.Min((int)(FrameHeight * .72), FrameHeight - 32);
             double best = double.MaxValue; int bestOffset = 0;
             var scores = new double[maxOffset + 1];
+            const double maxError = 2.5, margin = .8, ratio = 1.8;
+            // All differences are nonnegative. Once even a perfect suffix cannot
+            // make a candidate a winner or a competing match, stop scoring it.
+            double irrelevant = Math.Max(maxError + margin, maxError * ratio);
+            int rowStep = Math.Max(1, FrameHeight / 220);
             for (int shift = 1; shift <= maxOffset; shift++)
             {
                 if ((shift & 7) == 0) cancellationToken.ThrowIfCancellationRequested();
-                double error = 0; int count = 0;
-                // Sample each row's horizontal fingerprint; work is bounded by the captured frame height.
-                int rowStep = Math.Max(1, FrameHeight / 220);
-                for (int y = 0; y < FrameHeight - shift; y += rowStep)
+                int count = ((FrameHeight - shift - 1) / rowStep + 1) * columns;
+                double error = 0, limit = irrelevant * count;
+                for (int y = 0; y < FrameHeight - shift && error <= limit; y += rowStep)
                 for (int x = 0; x < columns; x++)
                 {
-                    error += Math.Abs(previousSignature[(y + shift) * columns + x] - nextSignature[y * columns + x]); count++;
+                    error += Math.Abs(previousSignature[(y + shift) * columns + x] - nextSignature[y * columns + x]);
                 }
                 scores[shift] = error / count;
                 if (scores[shift] < best) { best = scores[shift]; bestOffset = shift; }
             }
-            if (bestOffset == 0 || best > 2.5) return NoMatch("找不到可靠重叠。请避免大幅跳动、横移、向上滚动或动态内容。");
+            if (bestOffset == 0 || best > maxError) return NoMatch("找不到可靠重叠。请避免大幅跳动、横移、向上滚动或动态内容。");
             double alternative = double.MaxValue;
             for (int shift = 1; shift <= maxOffset; shift++) if (Math.Abs(shift - bestOffset) > 2) alternative = Math.Min(alternative, scores[shift]);
-            if (alternative <= best + .8 || (best > .2 && alternative < best * 1.8))
+            if (alternative <= best + margin || (best > .2 && alternative < best * ratio))
                 return NoMatch("存在多个相似位置，可能是重复纹理。已暂停，未追加不确定内容。");
-            var check = ComparePixels(_last, next, bestOffset, cancellationToken);
+            bool matches = EqualOverlap(next, bestOffset, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             // Candidate discovery is sampled, but acceptance must check every pixel: otherwise
             // small changed regions between sample points can be silently lost in the overlap.
-            if (check.Mean != 0)
+            if (!matches)
                 return NoMatch("重叠区域发生变化。请排除固定栏、鼠标提示和动画后重新开始。");
             int newHeight = checked(Height + bestOffset);
             if (!Fits(newHeight)) { LastMessage = "已达到内存或长度上限，请保存当前有效部分。"; return AppendResult.Limit; }
@@ -177,7 +180,7 @@ public sealed class ScrollStitcher
             Buffer.BlockCopy(next, next.Length - bytes, addition, 0, bytes);
             cancellationToken.ThrowIfCancellationRequested();
             _segments.Add(addition); _last = next; _composite = null; Height = newHeight;
-            LastOffset = bestOffset; LastConfidence = Math.Clamp(1 - check.Mean / 20, 0, 1);
+            LastOffset = bestOffset; LastConfidence = 1;
             LastMessage = $"已追加 {bestOffset} 行，当前 {Width} × {Height} 像素。";
             return AppendResult.Appended;
         }
@@ -216,21 +219,15 @@ public sealed class ScrollStitcher
         for (int i = columns; i < signature.Length; i++) delta += Math.Abs(signature[i] - signature[i - columns]);
         return delta / Math.Max(1, signature.Length - columns);
     }
-    private (double Mean, double BadFraction, double WorstRow) ComparePixels(byte[] previous, byte[] next, int shift, CancellationToken cancellationToken)
+    private bool EqualOverlap(byte[] next, int shift, CancellationToken cancellationToken)
     {
-        double error = 0, worst = 0; long count = 0, bad = 0;
-        for (int y = 0; y < FrameHeight - shift; y++)
+        int stride = Width * 4;
+        for (int y = 0; y < FrameHeight - shift; y += 32)
         {
-            if ((y & 31) == 0) cancellationToken.ThrowIfCancellationRequested();
-            double rowError = 0; int rowCount = 0;
-            for (int x = 0; x < Width; x++)
-            {
-                int a = ((y + shift) * Width + x) * 4, b = (y * Width + x) * 4;
-                int d = Math.Max(Math.Abs(previous[a + 3] - next[b + 3]), Math.Max(Math.Abs(previous[a] - next[b]), Math.Max(Math.Abs(previous[a + 1] - next[b + 1]), Math.Abs(previous[a + 2] - next[b + 2]))));
-                error += d; rowError += d; count++; rowCount++; if (d > 24) bad++;
-            }
-            worst = Math.Max(worst, rowError / Math.Max(1, rowCount));
+            cancellationToken.ThrowIfCancellationRequested();
+            int bytes = Math.Min(32, FrameHeight - shift - y) * stride;
+            if (!_last.AsSpan((y + shift) * stride, bytes).SequenceEqual(next.AsSpan(y * stride, bytes))) return false;
         }
-        return (error / Math.Max(1, count), (double)bad / Math.Max(1, count), worst);
+        return true;
     }
 }

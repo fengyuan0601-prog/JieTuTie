@@ -11,6 +11,26 @@ internal static partial class Program
 {
     static partial void RunScrollTests()
     {
+        Test("scroll checks the very last overlapping channel and can retry without losing a row", () =>
+        {
+            const int w = 97, h = 173, shift = 38;
+            var page = Noise(w, h + shift);
+            var stitch = new ScrollStitcher(Slice(page, w, 0, h));
+            var previous = stitch.Composite;
+            for (int channel = 0; channel < 4; channel++)
+            {
+                var altered = (byte[])page.Clone();
+                altered[w * h * 4 - 4 + channel] ^= 1;
+                Equal(AppendResult.NoMatch, stitch.TryAppend(Slice(altered, w, shift, h)));
+                True(ReferenceEquals(previous, stitch.Composite));
+                Equal(0, stitch.LastOffset);
+                Equal(0d, stitch.LastConfidence);
+            }
+            Equal(AppendResult.Appended, stitch.TryAppend(Slice(page, w, shift, h)));
+            Equal(shift, stitch.LastOffset);
+            Equal(1d, stitch.LastConfidence);
+            True(Pixels(stitch.Composite).SequenceEqual(page));
+        });
         Test("scroll appends exact pixels without repeated or missing rows",()=>{var all=Noise(96,640);var stitch=new ScrollStitcher(Slice(all,96,0,200));Equal(AppendResult.Appended,stitch.TryAppend(Slice(all,96,73,200)));Equal(AppendResult.Appended,stitch.TryAppend(Slice(all,96,164,200)));Equal(364,stitch.Height);True(Pixels(stitch.Composite).SequenceEqual(all.Take(96*364*4)));});
         Test("scroll preserves one-pixel movement",()=>{var all=Noise(64,300);var stitch=new ScrollStitcher(Slice(all,64,0,200));Equal(AppendResult.Appended,stitch.TryAppend(Slice(all,64,1,200)));Equal(201,stitch.Height);Equal(1,stitch.LastOffset);});
         Test("scroll unchanged frames never append",()=>{var image=Slice(Noise(64,200),64,0,200);var stitch=new ScrollStitcher(image);Equal(AppendResult.Unchanged,stitch.TryAppend(image));Equal(200,stitch.Height);});

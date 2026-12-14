@@ -56,6 +56,8 @@ Core 先检查环境、以锁定依赖构建应用，再运行核心和合成平
 
 ### 放行前核对实机记录
 
-完成实机验收后，运行 verify-formal-acceptance.ps1，参数 Artifacts 指向准备入口生成的 artifacts 目录，Acceptance 指向实机 JSON 记录。记录包含数字 version、以三个发版文件名为键的 artifacts SHA-256 字典、configurations 数组。每组配置包含 os（Windows 11 x64）、build（实际构建号）、resolution（例如 1920x1080）、scale（例如 125%），以及 milestones。milestones 的 M0 到 M4 分别记录 status 和 evidence，实测通过后填 passed，并在 evidence 指向对应实机记录。证据应能让维护者复查测试环境、步骤和结果。
+完成实机验收后，运行 verify-formal-acceptance.ps1，参数 Artifacts 指向准备入口生成的 artifacts 目录，Acceptance 指向实机 JSON 记录。记录包含数字 version、以三个发版文件名为键的 artifacts SHA-256 字典、configurations 数组。每组配置包含 os（Windows 11 x64）、build（实际构建号）、resolution（例如 1920x1080）、scale（例如 125%），以及 milestones。milestones 的 M0 到 M4 分别记录 status 和 evidence，实测通过后填 passed，并在 evidence 说明测试环境、步骤、结果和未测范围。
+
+从 2.0 起，每阶段还需要一个非空 files 数组。将原始记录放在验收 JSON 同级的 evidence 目录里。每项填写相对路径 path（如 evidence/m1-save.png）和该文件的实际 sha256。仅接受该目录直接包含的非空普通文件，同一阶段不能重复引用同一文件。脚本会核对文件与摘要。维护者还需确认文件内容确实来自当前候选构建，且足以证明该配置下相应的功能通过。1.0 原始记录沿用原格式。
 
 核对脚本只读检查版本、包内发行候选状态、配置、记录完整性和三件产物的哈希。它不会运行安装器、生成实机证据或对外发布。实机证据须由实际操作者记录和核实。

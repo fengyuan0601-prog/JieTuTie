@@ -7,8 +7,10 @@ New-Item -ItemType Directory -Path $fixture | Out-Null
 $version = '91.92.93'
 $names = @(Get-ReleaseArtifactNames $version)
 $checklist = Join-Path $fixture 'synthetic-only.json'
-$proof = Join-Path $fixture 'fixture-not-real-evidence.txt'
+$evidenceRoot = New-Item -ItemType Directory -Path (Join-Path $fixture 'evidence')
+$proof = Join-Path $evidenceRoot 'fixture-not-real-evidence.txt'
 'Inert fixture. This file is not evidence for any real Windows configuration.' | Set-Content -LiteralPath $proof
+$reference = @{ path='evidence/fixture-not-real-evidence.txt'; sha256=(Get-FileHash -LiteralPath $proof).Hash }
 $hashes = @{}
 $catalog = foreach($name in $names) {
     $file = Join-Path $fixture $name
@@ -19,7 +21,7 @@ $catalog = foreach($name in $names) {
 $catalog | Set-Content -LiteralPath (Join-Path $fixture 'SHA256SUMS.txt') -Encoding ascii
 $config = @{os='Windows 11 x64'; build='26000'; resolution='1920x1080'; scale='100%'; milestones=@{}}
 foreach($phase in 'M0','M1','M2','M3','M4'){
-    $config.milestones[$phase] = @{status='passed'; evidence=$proof}
+    $config.milestones[$phase] = @{status='passed'; evidence='Only exercises the verifier'; files=@($reference.Clone())}
 }
 $report = @{version=$version; artifacts=$hashes; configurations=@($config)}
 function Expect-Rejection([string]$label,[string]$reason) {
@@ -47,6 +49,29 @@ $config.resolution='1920x1080'
 $report.version='1.0.0-preview.1'
 Expect-Rejection 'preview acceptance cannot be applied to a formal version' '正式数字版本'
 $report.version=$version
+$m2 = $config.milestones.M2
+$m2.files=@()
+Expect-Rejection 'a text description alone cannot stand in for a measurement' 'M2 需要证据文件'
+$m2.files=@($reference.Clone())
+$m2.files[0].path='evidence/missing.png'
+Expect-Rejection 'a missing attachment is rejected before package checks' 'M2 证据文件'
+foreach ($bad in @('../outside.txt','evidence/../synthetic-only.json','evidence/','evidence/x.txt:stream',$proof)) {
+    $m2.files[0].path=$bad
+    Expect-Rejection 'an attachment must be a local evidence file' 'M2 证据路径'
+}
+$m2.files=@($reference.Clone())
+$m2.files[0].sha256='0' * 64
+Expect-Rejection 'a changed attachment is rejected' 'M2 证据文件'
+$empty = Join-Path $evidenceRoot 'empty.log'
+[IO.File]::WriteAllBytes($empty, [byte[]]::new(0))
+$m2.files=@(@{path='evidence/empty.log';sha256=(Get-FileHash -LiteralPath $empty).Hash})
+Expect-Rejection 'a matching hash for an empty file is insufficient' 'M2 证据文件'
+$m2.files=@($reference.Clone(),$reference.Clone())
+Expect-Rejection 'the same attachment is not counted twice in a phase' 'M2 证据路径'
+$m2.files=@($reference.Clone())
+$m2.evidence=@{empty=$true}
+Expect-Rejection 'a non-text summary cannot pass through implicit coercion' 'M2 缺少'
+$m2.evidence='Only exercises the verifier'
 Add-Content -LiteralPath (Join-Path $fixture $names[0]) -Value 'synthetic tampering'
 Expect-Rejection 'a modified artifact is rejected before release verification' '哈希不一致'
 $portable = Join-Path $fixture $names[0]
@@ -60,4 +85,12 @@ Copy-Item -LiteralPath $zipFixture -Destination $portable -Force
 $hashes[$names[0]] = (Get-FileHash -LiteralPath $portable -Algorithm SHA256).Hash.ToLowerInvariant()
 $names | ForEach-Object {"$($hashes[$_])  $_"} | Set-Content -LiteralPath (Join-Path $fixture 'SHA256SUMS.txt') -Encoding ascii
 Expect-Rejection 'renaming a preview archive cannot satisfy a formal record' '便携包内版本'
+@{version=$version; maturity='release-candidate'; testsSkipped='False'} | ConvertTo-Json |
+    Set-Content -LiteralPath (Join-Path $metadataFixture 'BUILD_INFO.json') -Encoding utf8
+$stringFlag = Join-Path $fixture 'string-flag.zip'
+[IO.Compression.ZipFile]::CreateFromDirectory($metadataFixture, $stringFlag)
+Copy-Item -LiteralPath $stringFlag -Destination $portable -Force
+$hashes[$names[0]] = (Get-FileHash -LiteralPath $portable -Algorithm SHA256).Hash.ToLowerInvariant()
+$names | ForEach-Object {"$($hashes[$_])  $_"} | Set-Content -LiteralPath (Join-Path $fixture 'SHA256SUMS.txt') -Encoding ascii
+Expect-Rejection 'a string that looks like false cannot certify a tested build' '便携包内版本'
 Write-Output 'Formal evidence tests used inert files only. No release was created.'

@@ -20,6 +20,33 @@ if ($record -isnot [System.Collections.IDictionary] -or
     throw '验收记录必须提供正式数字版本号。'
 }
 $version = [string]$record['version']
+$requiresFiles = [int]($version.Split('.')[0]) -ge 2
+$recordRoot = [IO.Path]::GetDirectoryName($acceptancePath)
+
+function Assert-PhaseEvidence($phase, $result) {
+    $files = $result['files']
+    if ($files -isnot [System.Collections.IList] -or !$files.Count) {
+        throw "$phase 需要证据文件及其 SHA-256。"
+    }
+    $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    $directory = Join-Path $recordRoot 'evidence'
+    foreach ($file in $files) {
+        # Only direct children of the record's local evidence directory.
+        if ($file -isnot [System.Collections.IDictionary] -or $file['path'] -isnot [string] -or
+            $file['path'] -cnotmatch '\Aevidence/[^/\\:*?"<>|\x00-\x1F]+(?<![ .])\z' -or !$seen.Add($file['path'])) {
+            throw "$phase 证据路径无效或重复。"
+        }
+        $path = Join-Path $recordRoot $file['path']
+        if (![IO.Directory]::Exists($directory) -or
+            ([IO.File]::GetAttributes($directory) -band [IO.FileAttributes]::ReparsePoint) -or
+            ![IO.File]::Exists($path) -or ([IO.File]::GetAttributes($path) -band [IO.FileAttributes]::ReparsePoint) -or
+            [IO.FileInfo]::new($path).Length -eq 0 -or $file['sha256'] -isnot [string] -or
+            $file['sha256'] -notmatch '\A[0-9a-fA-F]{64}\z' -or
+            (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash -ne $file['sha256']) {
+            throw "$phase 证据文件缺失、为空、是链接或与记录摘要不符。"
+        }
+    }
+}
 $names = @(Get-ReleaseArtifactNames -Version $version)
 $hashes = $record['artifacts']
 if ($hashes -isnot [System.Collections.IDictionary] -or $hashes.Count -ne $names.Count) {
@@ -47,10 +74,12 @@ foreach ($configuration in $configurations) {
     }
     foreach ($phase in 'M0','M1','M2','M3','M4') {
         $result = $milestones[$phase]
-        if ($result -isnot [System.Collections.IDictionary] -or $result['status'] -ne 'passed' -or
-            [string]::IsNullOrWhiteSpace([string]$result['evidence'])) {
+        if ($result -isnot [System.Collections.IDictionary] -or $result['status'] -isnot [string] -or
+            $result['status'] -cne 'passed' -or $result['evidence'] -isnot [string] -or
+            [string]::IsNullOrWhiteSpace($result['evidence'])) {
             throw "配置 $configurationName 的 $phase 缺少通过结果或可追溯证据。"
         }
+        if ($requiresFiles) { Assert-PhaseEvidence $phase $result }
     }
 }
 
@@ -73,8 +102,10 @@ try {
     $reader = [IO.StreamReader]::new($entry.Open())
     try { $metadata = $reader.ReadToEnd() | ConvertFrom-Json -AsHashtable }
     finally { $reader.Dispose() }
-    if ($metadata -isnot [System.Collections.IDictionary] -or $metadata['version'] -ne $version -or
-        $metadata['maturity'] -ne 'release-candidate' -or $metadata['testsSkipped'] -ne $false) {
+    if ($metadata -isnot [System.Collections.IDictionary] -or
+        $metadata['version'] -isnot [string] -or $metadata['version'] -cne $version -or
+        $metadata['maturity'] -isnot [string] -or $metadata['maturity'] -cne 'release-candidate' -or
+        $metadata['testsSkipped'] -isnot [bool] -or $metadata['testsSkipped']) {
         throw '便携包内版本或发行准备状态与验收记录不符。'
     }
 }

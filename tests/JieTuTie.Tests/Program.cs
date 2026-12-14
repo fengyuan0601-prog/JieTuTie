@@ -69,8 +69,10 @@ internal static partial class Program
         RunSettingsProtectionTests();
         RunSettingsReadTests();
         RunEditBudgetTests();
+        RunHistorySequenceTests();
         RunPreviewTests();
         RunPixelPrivacyTests();
+        RunProtectedFileTests();
         RunMosaicTests();
         RunImageImportTests();
         RunImageImportBufferTests();

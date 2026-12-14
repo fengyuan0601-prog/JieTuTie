@@ -18,12 +18,15 @@ public sealed class CaptureDocument
     public const long DefaultHistoryBudgetBytes=64L*1024*1024;
     private const int HistoryLimit = 100;
     private readonly List<Annotation> _annotations = new();
-    private readonly List<State> _undo = new();
-    private readonly List<State> _redo = new();
+    private readonly List<Edit> _undo = new();
+    private readonly List<Edit> _redo = new();
     private readonly ReadOnlyCollection<Annotation> _view;
     private readonly long annotationBudgetBytes,historyBudgetBytes;
     private long annotationBytes,historyBytes;
-    private sealed record State(Annotation[] Annotations, Rect Crop,long AnnotationBytes);
+    private readonly record struct Edit(int Index, Annotation? Before, Annotation? After, Rect Crop, long Charge = 0)
+    {
+        public long Delta => (After?.EstimatedBytes ?? 0) - (Before?.EstimatedBytes ?? 0);
+    }
 
     public CaptureDocument(BitmapSource source, string sourceKind = "导入"):this(source,sourceKind,DefaultAnnotationBudgetBytes,DefaultHistoryBudgetBytes){}
     internal CaptureDocument(BitmapSource source,string sourceKind,long annotationBudgetBytes,long historyBudgetBytes)
@@ -67,8 +70,7 @@ public sealed class CaptureDocument
         annotation.Validate();
         if (_annotations.Count >= MaxAnnotations) throw new InvalidOperationException("单张图片最多支持 1,000 个标注。");
         if (_annotations.Any(a => a.Id == annotation.Id)) throw new ArgumentException("标注 ID 重复。");
-        var snapshot=annotation.Snapshot();long next=annotationBytes+snapshot.EstimatedBytes;ValidateContentBudget(next);
-        Remember(); _annotations.Add(snapshot);annotationBytes=next;TrimHistory();Notify();
+        Commit(new Edit(_annotations.Count, null, annotation.Snapshot(), CropBounds));
     }
 
     public void Replace(Annotation annotation)
@@ -77,15 +79,14 @@ public sealed class CaptureDocument
         int index = _annotations.FindIndex(a => a.Id == annotation.Id);
         if (index < 0) return;
         if(_annotations[index].SameContent(annotation))return;
-        var snapshot=annotation.Snapshot();long next=annotationBytes-_annotations[index].EstimatedBytes+snapshot.EstimatedBytes;ValidateContentBudget(next);
-        Remember(); _annotations[index] = snapshot;annotationBytes=next;TrimHistory();Notify();
+        Commit(new Edit(index, _annotations[index], annotation.Snapshot(), CropBounds));
     }
 
     public void Delete(Guid id)
     {
         int index = _annotations.FindIndex(a => a.Id == id);
         if (index < 0) return;
-        Remember();annotationBytes-=_annotations[index].EstimatedBytes; _annotations.RemoveAt(index);TrimHistory(); Notify();
+        Commit(new Edit(index, _annotations[index], null, CropBounds));
     }
 
     public void SetCrop(Rect crop)
@@ -97,60 +98,57 @@ public sealed class CaptureDocument
         // Outward rounding preserves boundary pixels and fixes one-pixel inverse-drag selection.
         crop = RectFromPixels(crop);
         if (crop == CropBounds) return;
-        Remember(); CropBounds = crop;TrimHistory(); Notify();
+        Commit(new Edit(-1, null, null, crop));
     }
 
     public static Rect RectFromPixels(Rect rect) => new(
         new Point(Math.Floor(rect.Left), Math.Floor(rect.Top)),
         new Point(Math.Ceiling(rect.Right), Math.Ceiling(rect.Bottom)));
 
-    public void Undo()
+    public void Undo() => Replay(_undo, _redo);
+    public void Redo() => Replay(_redo, _undo);
+
+    private void Commit(Edit edit)
     {
-        if (!CanUndo) return;
-        _redo.Add(Current()); var state = _undo[^1]; _undo.RemoveAt(_undo.Count - 1); Restore(state);TrimHistory(); Notify();
+        if (annotationBytes + edit.Delta > annotationBudgetBytes)
+            throw new InvalidOperationException("标注内容已达到容量预算，请先删除部分标注。");
+        foreach (var pending in _redo) historyBytes -= pending.Charge;
+        _redo.Clear();
+        Apply(edit, _undo);
     }
 
-    public void Redo()
+    private void Replay(List<Edit> from, List<Edit> to)
     {
-        if (!CanRedo) return;
-        _undo.Add(Current()); var state = _redo[^1]; _redo.RemoveAt(_redo.Count - 1); Restore(state);TrimHistory(); Notify();
+        if (from.Count != 0) Apply(Take(from, from.Count - 1), to);
     }
 
-    private State Current() => new(_annotations.ToArray(), CropBounds,annotationBytes);
-    private void Restore(State state) { _annotations.Clear(); _annotations.AddRange(state.Annotations); CropBounds = state.Crop;annotationBytes=state.AnnotationBytes; }
-    private void Remember()
+    private Edit Take(List<Edit> stack, int index)
     {
-        _undo.Add(Current()); if (_undo.Count > HistoryLimit) _undo.RemoveAt(0); _redo.Clear();
+        var edit = stack[index];
+        stack.RemoveAt(index);
+        historyBytes -= edit.Charge;
+        return edit;
     }
-    private void ValidateContentBudget(long bytes)
+
+    private void Apply(Edit edit, List<Edit> reverse)
     {
-        if(bytes>annotationBudgetBytes)throw new InvalidOperationException("标注内容已达到容量预算，请先删除部分标注。");
-    }
-    private void TrimHistory()
-    {
-        var active=new HashSet<Annotation>(_annotations,ReferenceEqualityComparer.Instance);
-        var retained=new Dictionary<Annotation,int>(ReferenceEqualityComparer.Instance);long bytes=0;
-        static long StateBytes(State state)=>96L+state.Annotations.Length*8L;
-        foreach(var state in _undo.Concat(_redo))
+        // Preserve the original snapshot budget. Each immutable annotation occurs
+        // in one continuous history interval. Charge it once, when it leaves the
+        // active state, plus the previous state header and reference slots.
+        long charge = 96L + _annotations.Count * 8L + (edit.Before?.EstimatedBytes ?? 0);
+        reverse.Add(new Edit(edit.Index, edit.After, edit.Before, CropBounds, charge));
+        historyBytes += charge;
+        if (edit.After != null)
         {
-            bytes+=StateBytes(state);
-            foreach(var item in state.Annotations)
-            {
-                if(active.Contains(item))continue;
-                if(retained.TryGetValue(item,out int count))retained[item]=count+1;
-                else{retained[item]=1;bytes+=item.EstimatedBytes;}
-            }
+            if (edit.Before == null) _annotations.Insert(edit.Index, edit.After);
+            else _annotations[edit.Index] = edit.After;
         }
-        while(bytes>historyBudgetBytes&&(_undo.Count>0||_redo.Count>0))
-        {
-            var list=_undo.Count>0?_undo:_redo;var state=list[0];list.RemoveAt(0);bytes-=StateBytes(state);
-            foreach(var item in state.Annotations)
-            {
-                if(!retained.TryGetValue(item,out int count))continue;
-                if(count==1){retained.Remove(item);bytes-=item.EstimatedBytes;}else retained[item]=count-1;
-            }
-        }
-        historyBytes=bytes;
+        else if (edit.Before != null) _annotations.RemoveAt(edit.Index);
+        annotationBytes += edit.Delta;
+        CropBounds = edit.Crop;
+        while (_undo.Count > HistoryLimit || historyBytes > historyBudgetBytes)
+            Take(CanUndo ? _undo : _redo, 0);
+        Notify();
     }
     private void Notify() { Revision++; Changed?.Invoke(this, EventArgs.Empty); }
 }

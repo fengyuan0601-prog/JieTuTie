@@ -30,6 +30,32 @@ internal static partial class Program
         Start = new Point(coordinate, coordinate), End = new Point(coordinate + 1, coordinate + 1)
     };
 
+    private static void RunProtectedFileTests()
+    {
+        foreach (string format in new[] { "png", "jpg" })
+        foreach (bool crop in new[] { false, true })
+        {
+            string boundary = crop ? "crop" : "redaction";
+            Test($"saved {format} is independent of the discarded sample at a {boundary} edge", () =>
+            {
+                byte[] Save(Color secret, string marker)
+                {
+                    var doc = MarkedSource(secret);
+                    doc.Add(Mosaic(18));
+                    if (crop) doc.SetCrop(new Rect(5, 0, 13, 18));
+                    else doc.Add(Cover(4));
+                    var path = System.IO.Path.Combine(_scratch, $"protected-{boundary}-{marker}.{format}");
+                    ImageIO.Save(DocumentRenderer.Render(doc), path);
+                    var loaded = ImageIO.Import(path);
+                    Equal(crop ? 13 : 18, loaded.PixelWidth);
+                    Equal(18, loaded.PixelHeight);
+                    return System.IO.File.ReadAllBytes(path);
+                }
+                True(Save(Colors.Red, "red").SequenceEqual(Save(Colors.Blue, "blue")));
+            });
+        }
+    }
+
     private static void RunPixelPrivacyTests()
     {
         Test("changing a hidden pixel cannot change a visible part of a mosaic block", () =>

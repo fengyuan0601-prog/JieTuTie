@@ -193,10 +193,14 @@ public static partial class CaptureOverlay
         {
             var crop = DesktopCapture.Intersect(Selection, Frame.Bounds);
             if (crop.Width <= 0 || crop.Height <= 0) throw new InvalidOperationException("截图区域为空。");
-            var image = new CroppedBitmap(Frame.Image, new Int32Rect(crop.X - Frame.Bounds.X, crop.Y - Frame.Bounds.Y, crop.Width, crop.Height)); image.Freeze();
-            int stride = checked(crop.Width * 4); byte[] pixels = new byte[checked(stride * crop.Height)]; image.CopyPixels(pixels, stride, 0);
-            var detached = BitmapSource.Create(crop.Width, crop.Height, 96, 96, PixelFormats.Bgra32, null, pixels, stride); detached.Freeze();
-            return detached;
+            // Session.Start receives a metadata-free, independent DIB snapshot from
+            // DesktopCapture. Only that complete immutable frame can be shared.
+            var source = Frame.Image;
+            if (crop == Frame.Bounds && source.IsFrozen && source.Format == PixelFormats.Bgra32 &&
+                source.PixelWidth == crop.Width && source.PixelHeight == crop.Height &&
+                source.DpiX == 96 && source.DpiY == 96 && source is not (CroppedBitmap or BitmapFrame))
+                return source;
+            return ImageIO.DetachPixels(source, new Int32Rect(crop.X - Frame.Bounds.X, crop.Y - Frame.Bounds.Y, crop.Width, crop.Height));
         }
         internal CaptureResult Snapshot(CaptureAction action)
         {
@@ -374,45 +378,10 @@ public static partial class CaptureOverlay
             double outer = Math.Clamp(monitor.WorkArea.Width / monitor.ScaleX - 16, 100, 664);
             double inner = outer - 14;
             buttons = new WrapPanel { Width = inner };
-            Button Add(string label, string hint, Action action, bool cancel = false)
-            {
-                var b = Ui.Button(label, () => { if (cancel || session.CanEditSelection) action(); }, hint, label == "复制");
-                Ui.Describe(b, label, hint);
-                b.FontSize = 13;
-                b.MinHeight = b.Height = 32;
-                b.Margin = new Thickness(2);
-                b.Padding = new Thickness(4, 1, 4, 1);
-                b.MinWidth = Math.Max(38, Math.Floor((inner - 144) / 10) - 4) + 14 * Math.Max(0, label.Length - 2);
-                buttons.Children.Add(b);
-                return b;
-            }
-            foreach (string name in new[] { "选择", "矩形", "椭圆", "箭头", "画笔", "文字", "编号", "高亮", "马赛克", "遮挡" })
-            {
-                var button = toolButtons[name] = Add(name, name == "马赛克" ? "马赛克仅为视觉效果，隐藏敏感内容请使用实色遮挡" : "在选区直接使用" + name, () => session.SetTool(name));
-                button.MinWidth = Math.Max(name.Length * 13 + 10, Math.Floor(inner / 10) - 4);
-            }
-            Button Ink(string label, Color color)
-            {
-                var button = Add(label, "标注颜色 · " + label + "色", () => session.SetColor(color));
-                button.Tag = new SolidColorBrush(color);
-                button.SetResourceReference(ContentControl.ContentTemplateProperty, "InkSample");
-                return button;
-            }
-            redInk = Ink("红", Color.FromRgb(240, 82, 82));
-            darkInk = Ink("黑", Color.FromRgb(23, 35, 61));
-            undoHistory = Add("撤销", "撤销 (Ctrl+Z)", () => session.ApplyHistory(false));
-            redoHistory = Add("重做", "重做 (Ctrl+Y)", () => session.ApplyHistory(true));
-            ToolTipService.SetShowOnDisabled(undoHistory,true);ToolTipService.SetShowOnDisabled(redoHistory,true);
-            Add("更多编辑", "进入完整编辑器", () => session.Finish(true));
-            Add("长截图", "从未标注的选区开始纵向长截图", session.RequestScroll);
-            Add("保存", "另存为 (Ctrl+S)", SaveSelection);
-            Add("复制", "复制合成选区 (Ctrl+C / Enter)", () => _ = session.CopyAsync());
-            Add("贴图", "贴到桌面 (Ctrl+T)", session.RequestPin);
-            Add("取消", "取消截图 (Esc)", () => session.Finish(false), cancel: true);
+            actions = new(CreateActions);
             selectionSize = new TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(8, 2, 0, 2), Foreground = Brushes.DimGray, ToolTip = "所选区域的像素尺寸，预览缩放不改变导出像素。" };
             if (Application.Current?.Resources["Muted"] is Brush) selectionSize.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
-            buttons.Children.Add(selectionSize);
             toolbar = new Border { Width = outer, Background = Brushes.White, BorderBrush = Brushes.LightGray,
                 BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(6),
                 Child = buttons, Visibility = Visibility.Collapsed };
@@ -440,7 +409,50 @@ public static partial class CaptureOverlay
             MouseRightButtonDown += (_, _) => session.Finish(false);
             Closed += (_, _) => { RemoveTextEditor();hwndSource?.RemoveHook(WndProc); if (!session.Done) session.Finish(false); };
         }
-        private readonly Button undoHistory, redoHistory, redInk, darkInk;
+        private readonly Lazy<(Button Undo, Button Redo, Button Red, Button Dark)> actions;
+
+        private (Button, Button, Button, Button) CreateActions()
+        {
+            double inner = buttons.Width;
+            Button Add(string label, string hint, Action action, bool cancel = false)
+            {
+                var b = Ui.Button(label, () => { if (cancel || session.CanEditSelection) action(); }, hint, label == "复制");
+                Ui.Describe(b, label, hint);
+                b.FontSize = 13;
+                b.MinHeight = b.Height = 32;
+                b.Margin = new Thickness(2);
+                b.Padding = new Thickness(4, 1, 4, 1);
+                b.MinWidth = Math.Max(38, Math.Floor((inner - 144) / 10) - 4) + 14 * Math.Max(0, label.Length - 2);
+                buttons.Children.Add(b);
+                return b;
+            }
+            foreach (string name in new[] { "选择", "矩形", "椭圆", "箭头", "画笔", "文字", "编号", "高亮", "马赛克", "遮挡" })
+            {
+                var button = toolButtons[name] = Add(name, name == "马赛克" ? "马赛克仅为视觉效果，隐藏敏感内容请使用实色遮挡" : "在选区直接使用" + name, () => session.SetTool(name));
+                button.MinWidth = Math.Max(name.Length * 13 + 10, Math.Floor(inner / 10) - 4);
+            }
+            Button Ink(string label, Color color)
+            {
+                var button = Add(label, "标注颜色 · " + label + "色", () => session.SetColor(color));
+                button.Tag = new SolidColorBrush(color);
+                button.SetResourceReference(ContentControl.ContentTemplateProperty, "InkSample");
+                return button;
+            }
+            var redInk = Ink("红", Color.FromRgb(240, 82, 82));
+            var darkInk = Ink("黑", Color.FromRgb(23, 35, 61));
+            var undoHistory = Add("撤销", "撤销 (Ctrl+Z)", () => session.ApplyHistory(false));
+            var redoHistory = Add("重做", "重做 (Ctrl+Y)", () => session.ApplyHistory(true));
+            ToolTipService.SetShowOnDisabled(undoHistory,true);ToolTipService.SetShowOnDisabled(redoHistory,true);
+            Add("更多编辑", "进入完整编辑器", () => session.Finish(true));
+            Add("长截图", "从未标注的选区开始纵向长截图", session.RequestScroll);
+            Add("保存", "另存为 (Ctrl+S)", SaveSelection);
+            Add("复制", "复制合成选区 (Ctrl+C / Enter)", () => _ = session.CopyAsync());
+            Add("贴图", "贴到桌面 (Ctrl+T)", session.RequestPin);
+            Add("取消", "取消截图 (Esc)", () => session.Finish(false), cancel: true);
+            buttons.Children.Add(selectionSize);
+            return (undoHistory, redoHistory, redInk, darkInk);
+        }
+
         private void UpdateHistoryAction(Button button,bool redo)
         {
             bool available=session.CanApplyHistory(redo);button.IsEnabled=available;string action=redo?"重做":"撤销";
@@ -449,8 +461,6 @@ public static partial class CaptureOverlay
         }
         internal void UpdateToolbar()
         {
-            UpdateHistoryAction(undoHistory, false);
-            UpdateHistoryAction(redoHistory, true);
             var r = session.Selection;
             OverlayWindow? host = null;
             long largest = 0;
@@ -465,6 +475,12 @@ public static partial class CaptureOverlay
                     host = window;
                 }
             }
+            // Selection drags and long-capture mode need only the image surface.
+            // Retain the actual controls once created so their state survives a cancelled drag.
+            if (host != this && !actions.IsValueCreated) { UpdateTextEditorLayout(); return; }
+            var (undoHistory, redoHistory, redInk, darkInk) = actions.Value;
+            UpdateHistoryAction(undoHistory, false);
+            UpdateHistoryAction(redoHistory, true);
             toolbar.Visibility = host == this ? Visibility.Visible : Visibility.Collapsed;
             toolbar.IsEnabled = !session.Busy;
             if (host == this)

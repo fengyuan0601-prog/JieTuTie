@@ -28,9 +28,17 @@ internal static class InlineTextRegression
         Set(session,"Frame",new CaptureResult(white,new Int32Rect(0,0,400,300)));Set(session,"Selection",new Int32Rect(0,0,200,150));Set(session,"HasSelection",true);Set(session,"Document",doc);Set(session,"Tool","文字");
         var monitor=new MonitorInfo(IntPtr.Zero,new Int32Rect(0,0,400,300),new Int32Rect(0,0,400,300),1,1,true);
         var first=(Window)Activator.CreateInstance(windowType,Hidden,null,new object[]{session,monitor},null)!;var second=(Window)Activator.CreateInstance(windowType,Hidden,null,new object[]{session,monitor},null)!;
-        var windows=(IList)Get(session,"Windows")!;windows.Add(first);windows.Add(second);
+        var windows=(IList)Get(session,"Windows")!;
+        // Have the second surface host the actions first, then move them to
+        // the first. Exercise a real retired toolbar with a pending edit.
+        windows.Add(second);
         try
         {
+            Call(session,"Refresh");
+            windows.Insert(0,first);
+            Call(session,"Refresh");
+            check(((Border)Get(second,"toolbar")!).Visibility == Visibility.Collapsed &&
+                ((Border)Get(first,"toolbar")!).Visibility == Visibility.Visible,"the former selection toolbar is now hidden");
             Set(session,"AnnotationColor",Colors.White);Call(first,"ShowTextEditor",new Point(30,30),null);var input=(TextBox)Get(first,"textEditor")!;input.Text="必须保留的输入";
             check(((SolidColorBrush)input.Foreground).Color==Colors.Black&&((SolidColorBrush)input.Background).Color==Colors.White,"inline text input remains readable even when annotation ink is white");
             var peer=UIElementAutomationPeer.CreatePeerForElement(input)!;check(peer.GetName()=="选区标注文字"&&peer.GetHelpText().Contains("Enter"),"inline text input exposes a field name and editing instructions");

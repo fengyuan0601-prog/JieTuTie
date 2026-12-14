@@ -70,8 +70,16 @@ internal static partial class Program
                 Console.WriteLine($"PASS: {Results.Count} editor and overlay text checks without native windows.");
                 return 0;
             }
+            if (args.SequenceEqual(new[] { "--frame-crop-only" }))
+            {
+                MeasureFrameSelections();
+                TestFrameSelection();
+                Console.WriteLine($"PASS: {Results.Count} synthetic frame selection checks.");
+                return 0;
+            }
             if (args.SequenceEqual(new[] { "--overlay-tools-only" }))
             {
+                TestOverlayFirstSelection();
                 TestOverlayTools();
                 TestInlineTextCard();
                 TestInlineTextCancellation();
@@ -152,6 +160,8 @@ internal static partial class Program
             TestSelectionInteraction();
             TestAnnotationDetails();
             TestAnnotationStack();
+            TestFrameSelection();
+            TestOverlayFirstSelection();
             TestOverlayTools();
             TestInlineTextCard();
             TestInlineTextCancellation();

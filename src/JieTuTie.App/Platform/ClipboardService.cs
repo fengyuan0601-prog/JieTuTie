@@ -11,6 +11,7 @@ using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using JieTuTie.Core;
+using JieTuTie.Imaging;
 
 namespace JieTuTie.Platform;
 
@@ -76,20 +77,7 @@ public static class ClipboardService
         ArgumentNullException.ThrowIfNull(stream);
         // Inspect the PNG header before requesting decoded pixels. The returned source owns its pixels.
         var decoder = new PngBitmapDecoder(stream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnDemand);
-        var frame = decoder.Frames[0];
-        CaptureDocument.ValidateDimensions(frame.PixelWidth, frame.PixelHeight);
-        var normalized = new FormatConvertedBitmap(frame, PixelFormats.Bgra32, null, 0);
-        var image = new WriteableBitmap(frame.PixelWidth, frame.PixelHeight, 96, 96, PixelFormats.Bgra32, null);
-        // Own the decoded pixels without a second full-image managed array.
-        image.Lock();
-        try
-        {
-            var area = new Int32Rect(0, 0, image.PixelWidth, image.PixelHeight);
-            normalized.CopyPixels(area, image.BackBuffer, checked(image.BackBufferStride * image.PixelHeight), image.BackBufferStride);
-            image.AddDirtyRect(area);
-        }
-        finally { image.Unlock(); }
-        image.Freeze(); return image;
+        return ImageIO.DetachPixels(decoder.Frames[0]);
     }
 
     private static (byte[] Png,byte[] Dib) EncodeImage(BitmapSource source)

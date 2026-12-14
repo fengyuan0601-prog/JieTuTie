@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 using System;
 using System.IO;
+using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using JieTuTie.Core;
@@ -27,16 +28,23 @@ public static class ImageIO
         BitmapSource source = frame;
         var transform = OrientationTransform(orientation);
         if (transform != null) source = new TransformedBitmap(source, transform);
-        // Copy pixels into a metadata-free buffer. PreservePixelFormat alone would keep EXIF on the frame.
-        var normalized = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
-        // Copy into a private native pixel buffer, avoiding a second full managed image array.
-        var result = new WriteableBitmap(normalized.PixelWidth, normalized.PixelHeight, 96, 96, PixelFormats.Bgra32, null);
+        return DetachPixels(source);
+    }
+
+    // A view such as CroppedBitmap still owns its entire input. Only copy the
+    // requested pixels, with no metadata, decoder, stream or off-crop storage.
+    internal static BitmapSource DetachPixels(BitmapSource source, Int32Rect? region = null)
+    {
+        var area = region ?? new Int32Rect(0, 0, source.PixelWidth, source.PixelHeight);
+        CaptureDocument.ValidateDimensions(area.Width, area.Height);
+        if (source.Format != PixelFormats.Bgra32)
+            source = new FormatConvertedBitmap(source, PixelFormats.Bgra32, null, 0);
+        var result = new WriteableBitmap(area.Width, area.Height, 96, 96, PixelFormats.Bgra32, null);
         result.Lock();
         try
         {
-            var area = new System.Windows.Int32Rect(0, 0, result.PixelWidth, result.PixelHeight);
-            normalized.CopyPixels(area, result.BackBuffer, checked(result.BackBufferStride * result.PixelHeight), result.BackBufferStride);
-            result.AddDirtyRect(area);
+            source.CopyPixels(area, result.BackBuffer, checked(result.BackBufferStride * area.Height), result.BackBufferStride);
+            result.AddDirtyRect(new Int32Rect(0, 0, area.Width, area.Height));
         }
         finally { result.Unlock(); }
         result.Freeze(); return result;

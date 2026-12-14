@@ -18,6 +18,11 @@ using Microsoft.Win32;
 internal static partial class Program {
  [DllImport("user32.dll")] static extern int GetGuiResources(IntPtr process,int flags);
  [STAThread] static int Main(string[] args) {
+  if (args.SequenceEqual(new[] { "--inline-only" })) {
+   bool passed = true;
+   InlineTextRegression.Run((ok, name) => { passed &= ok; Console.WriteLine((ok ? "PASS " : "FAIL ") + name); });
+   return passed ? 0 : 1;
+  }
   if (args.SequenceEqual(new[] { "--clipboard-transfer-only" })) {
    TestClipboardTransfer((value,name)=>{if(!value)throw new Exception(name);Console.WriteLine("PASS "+name);});
    return 0;

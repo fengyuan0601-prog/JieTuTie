@@ -189,16 +189,28 @@ public static partial class CaptureOverlay
         internal void SetColor(Color color)
         {
             AnnotationColor=color;
-            if (Document != null && Selected != null && Document.Annotations.Any(a=>a.Id==Selected.Id)) { var updated=Selected with { Color=color }; Document.Replace(updated); Selected=updated; }
+            if (Document != null && Selected != null && Document.Annotations.FirstOrDefault(a => a.Id == Selected.Id) is { } current)
+            {
+                Document.Replace(current with { Color = color });
+                Selected = Document.Annotations.FirstOrDefault(a => a.Id == current.Id);
+            }
             Refresh();
         }
         internal void CommitText(Point physical, string text, Annotation? existing = null)
         {
             if (Document == null) return;
-            if (string.IsNullOrWhiteSpace(text)) { if (existing != null) Document.Delete(existing.Id); Refresh(); return; }
-            var p = DocumentPoint(physical);
-            if (existing == null) Document.Add(new Annotation { Kind = AnnotationKind.Text, Start = p, End = p, Text = text, Color = AnnotationColor, FontSize = 24 });
-            else {var current=Document.Annotations.FirstOrDefault(a=>a.Id==existing.Id);if(current!=null&&current.Text!=text)Document.Replace(current with { Text = text });}
+            if (existing != null)
+            {
+                if (string.IsNullOrWhiteSpace(text)) Document.Delete(existing.Id);
+                else if (Document.Annotations.FirstOrDefault(a => a.Id == existing.Id) is { } current)
+                    Document.Replace(current with { Text = text });
+                if (Selected?.Id == existing.Id) Selected = Document.Annotations.FirstOrDefault(a => a.Id == existing.Id);
+            }
+            else if (!string.IsNullOrWhiteSpace(text))
+            {
+                var p = DocumentPoint(physical);
+                Document.Add(new Annotation { Kind = AnnotationKind.Text, Start = p, End = p, Text = text, Color = AnnotationColor, FontSize = 24 });
+            }
             Refresh();
         }
         internal bool CommitTextEditors()

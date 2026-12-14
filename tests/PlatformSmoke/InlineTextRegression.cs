@@ -49,6 +49,39 @@ internal static class InlineTextRegression
             check((bool)Call(first,"CommitTextEditor")!&&doc.Revision==revision,"unchanged inline text adds no unnecessary undo revision");
             Call(first,"ShowTextEditor",new Point(30,30),existing);((TextBox)Get(first,"textEditor")!).Text="更新文字保留样式";doc.Replace(existing with{Color=Colors.Navy});Call(first,"CommitTextEditor");
             check(doc.Annotations.Single(a=>a.Id==existing.Id).Text=="更新文字保留样式"&&doc.Annotations.Single(a=>a.Id==existing.Id).Color==Colors.Navy,"inline text replacement retains the current object style");
+            Call(session,"SetTool","选择");
+            var inside = new Point(39, 40);
+            Call(session,"Begin", inside);
+            Call(session,"End", inside);
+            var selected = doc.Annotations.Single(a=>a.Id==existing.Id);
+            check(Equals(Get(session,"Selected"), selected), "inline text selected before editing");
+            Call(first,"ShowTextEditor", selected.Start, selected);
+            ((TextBox)Get(first,"textEditor")!).Text="保留新文字";
+            toolbar.Children.OfType<Button>().Single(b=>Equals(b.Content,"黑"))
+                .RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var recolored = doc.Annotations.Single(a=>a.Id==existing.Id);
+            check(recolored.Text=="保留新文字" && recolored.Color==Color.FromRgb(23,35,61),
+                $"changing ink after editing selected text preserves the edit (got {recolored.Text})");
+            check(ReferenceEquals(recolored, Get(session, "Selected")), "selection follows the latest stored text");
+            doc.Undo();
+            var beforeColor = doc.Annotations.Single(a => a.Id == existing.Id);
+            check(beforeColor.Text == "保留新文字" && beforeColor.Color == Colors.Navy,
+                "undoing the color alone leaves the new text intact");
+            doc.Undo();
+            check(doc.Annotations.Single(a => a.Id == existing.Id).Text == selected.Text, "second undo restores the old text");
+            doc.Redo();
+            doc.Redo();
+            check(doc.Annotations.Single(a => a.Id == existing.Id) == recolored, "two redos restore both text and color");
+            Call(first,"ShowTextEditor", recolored.Start, recolored);
+            ((TextBox)Get(first,"textEditor")!).Text=" ";
+            Call(first, "CommitTextEditor");
+            check(Get(session,"Selected") == null && doc.Annotations.All(a => a.Id != existing.Id),
+                "emptying selected text clears the obsolete selection");
+            doc.Undo();
+            check(new System.Windows.Interop.WindowInteropHelper(first).Handle == IntPtr.Zero &&
+                new System.Windows.Interop.WindowInteropHelper(second).Handle == IntPtr.Zero,
+                "neither synthetic overlay acquired a native window");
+            Call(session,"SetTool","文字");
             Call(first,"SaveSelection");check(!(bool)Get(session,"Done")!&&((string)Get(session,"Message")!).Contains("取消"),"inline save cancellation preserves the active selection and document");
             Set(first,"ChooseSavePath",(Func<string?>)(()=>@"E:\Codex\Temp\synthetic-unused.png"));Set(first,"WriteImage",(Action<BitmapSource,string>)((_,_)=>throw new IOException("synthetic failure")));revision=doc.Revision;Call(first,"SaveSelection");
             check(!(bool)Get(session,"Done")!&&doc.Revision==revision&&((string)Get(session,"Message")!).Contains("保存失败"),"inline save writer failure keeps the same document for retry");

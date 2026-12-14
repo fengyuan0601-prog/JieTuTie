@@ -17,7 +17,7 @@ internal sealed class CaptureShelfWindow : Window
     private readonly App app;
     private readonly WrapPanel items = new();
     private readonly TextBlock feedback = Ui.Text("", 12, true);
-    private readonly List<CaptureDocument> watched = new();
+    private readonly Dictionary<CaptureDocument, Button> watched = new();
     private bool copying;
     private bool closed;
 
@@ -73,48 +73,81 @@ internal sealed class CaptureShelfWindow : Window
         Refresh();
     }
 
+    private const string Instructions = "点击复制，右键贴图或编辑";
+
     private void Unsubscribe()
     {
-        foreach (var doc in watched) doc.Changed -= DocumentChanged;
+        foreach (var doc in watched.Keys) doc.Changed -= DocumentChanged;
         watched.Clear();
     }
 
-    private void DocumentChanged(object? sender, EventArgs args) => Refresh();
+    private void DocumentChanged(object? sender, EventArgs args)
+    {
+        if (closed || sender is not CaptureDocument doc || !watched.TryGetValue(doc, out var button)) return;
+        feedback.Text = Instructions;
+        UpdateItem(button, doc, items.Children.IndexOf(button), true);
+    }
 
     private void Refresh()
     {
-        Unsubscribe();
-        items.Children.Clear();
-        watched.AddRange(app.History.Where(doc => doc.SourceKind is "截图" or "长截图"));
-        feedback.Text = watched.Count == 0 ? "还没有截图。完成截图后会挂在这里。" : "点击复制，右键贴图或编辑";
-        for (var index = 0; index < watched.Count; index++)
+        var current = app.History.Where(doc => doc.SourceKind is "截图" or "长截图").ToArray();
+        feedback.Text = current.Length == 0 ? "还没有截图。完成截图后会挂在这里。" : Instructions;
+        foreach (var removed in watched.Keys.Except(current).ToArray())
         {
-            var doc = watched[index];
-            doc.Changed += DocumentChanged;
-            var name = $"截图 {index + 1}，{doc.CropBounds.Width:0} × {doc.CropBounds.Height:0} 像素";
-            var button = Ui.Describe(Ui.Button("", async () => await CopyAsync(doc)), "复制" + name, "右键可贴到桌面或编辑");
-            button.Padding = new Thickness(3);
-            button.Width = 48;
-            button.Height = 42;
-            button.Margin = new Thickness(0, 4, 5, 2);
-            try
-            {
-                button.Content = new Image { Source = DocumentRenderer.RenderPreview(doc, 88, 68), Stretch = Stretch.Uniform };
-            }
-            catch (Exception error) when (error is ArgumentException or InvalidOperationException or OutOfMemoryException)
-            {
-                button.Content = Ui.Text((index + 1).ToString(), 12);
-            }
-            var menu = Ui.PopupMenu();
-            var pin = new MenuItem { Header = "贴到桌面" };
-            pin.Click += (_, _) => { if (IsVisible && app.History.Contains(doc)) app.Pin(doc); };
-            var edit = new MenuItem { Header = "打开编辑器" };
-            edit.Click += (_, _) => { if (IsVisible && app.History.Contains(doc)) app.Edit(doc); };
-            menu.Items.Add(pin);
-            menu.Items.Add(edit);
-            button.ContextMenu = menu;
-            items.Children.Add(button);
+            removed.Changed -= DocumentChanged;
+            items.Children.Remove(watched[removed]);
+            watched.Remove(removed);
         }
+        for (int index = 0; index < current.Length; index++)
+        {
+            var doc = current[index];
+            if (!watched.TryGetValue(doc, out var button))
+            {
+                watched.Add(doc, button = CreateItem(doc));
+                doc.Changed += DocumentChanged;
+            }
+            int previous = items.Children.IndexOf(button);
+            if (previous != index)
+            {
+                if (previous >= 0) items.Children.RemoveAt(previous);
+                items.Children.Insert(index, button);
+            }
+            UpdateItem(button, doc, index, button.Content is not Image);
+        }
+    }
+
+    private static void UpdateItem(Button button, CaptureDocument doc, int index, bool refresh)
+    {
+        Ui.Describe(button, $"复制截图 {index + 1}，{doc.CropBounds.Width:0} × {doc.CropBounds.Height:0} 像素", "右键可贴到桌面或编辑");
+        if (!refresh) return;
+        // A failed redraw must not leave an old image visible after a privacy edit.
+        button.Content = null;
+        try
+        {
+            button.Content = new Image { Source = DocumentRenderer.RenderPreview(doc, 88, 68), Stretch = Stretch.Uniform };
+        }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException or OutOfMemoryException)
+        {
+            button.Content = Ui.Text((index + 1).ToString(), 12);
+        }
+    }
+
+    private Button CreateItem(CaptureDocument doc)
+    {
+        var button = Ui.Button("", async () => await CopyAsync(doc));
+        button.Padding = new Thickness(3);
+        button.Width = 48;
+        button.Height = 42;
+        button.Margin = new Thickness(0, 4, 5, 2);
+        var menu = Ui.PopupMenu();
+        var pin = new MenuItem { Header = "贴到桌面" };
+        pin.Click += (_, _) => { if (IsVisible && app.History.Contains(doc)) app.Pin(doc); };
+        var edit = new MenuItem { Header = "打开编辑器" };
+        edit.Click += (_, _) => { if (IsVisible && app.History.Contains(doc)) app.Edit(doc); };
+        menu.Items.Add(pin);
+        menu.Items.Add(edit);
+        button.ContextMenu = menu;
+        return button;
     }
 
     private async System.Threading.Tasks.Task CopyAsync(CaptureDocument document)

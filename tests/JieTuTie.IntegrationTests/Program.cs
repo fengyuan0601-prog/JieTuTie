@@ -34,6 +34,12 @@ internal static partial class Program
             // These are object/event integration tests, not claims of desktop interaction coverage.
             app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             typeof(App).Assembly.GetType("JieTuTie.Ui")!.GetMethod("ApplyTheme")!.Invoke(null, new object[] { "浅色" });
+            if (args.SequenceEqual(new[] { "--shelf-only" }))
+            {
+                TestCaptureShelf(app);
+                Console.WriteLine($"PASS: {Results.Count} offscreen shelf checks");
+                return 0;
+            }
             if(args.Contains("--settings-read-only")){TestSettingsReadUi(app);Console.WriteLine($"PASS: {Results.Count} own settings read/recovery checks; no desktop interaction.");return 0;}
             if(args.Contains("--scroll-retry-only")){TestScrollRetryFeedback();Console.WriteLine($"PASS: {Results.Count} own long-capture retry feedback checks; no timer or desktop sampling.");return 0;}
             if(args.Contains("--pin-input-only")){TestPinInputState();Console.WriteLine($"PASS: {Results.Count} own pin input-state checks; no physical input or editor window.");return 0;}

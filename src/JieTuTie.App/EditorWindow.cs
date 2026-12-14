@@ -54,33 +54,128 @@ public sealed partial class EditorWindow:Window
         Ui.StyleWindow(this);Document=document;Title=$"截图钉 · 标注  {document.Width} × {document.Height}";Width=1150;Height=780;MinWidth=760;MinHeight=500;WindowStartupLocation=WindowStartupLocation.CenterScreen;
         Ui.Describe(ocrText,"识别结果","可编辑识别文字；图像变更后需要重新识别。");
         var root=new DockPanel{LastChildFill=true};Content=root;
-        var top=new StackPanel{Margin=new Thickness(16,12,16,10)};DockPanel.SetDock(top,Dock.Top);root.Children.Add(top);
-        var heading=new DockPanel{Margin=new Thickness(0,0,0,8)};var actions=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};DockPanel.SetDock(actions,Dock.Right);actions.Children.Add(Ui.Button("另存为…",Save,"Ctrl+S"));actions.Children.Add(Ui.Button("贴到桌面",Pin,"Ctrl+T"));recognizeButton=Ui.Button("识别文字",async()=>await Recognize(),"在本机识别中英文");actions.Children.Add(recognizeButton);actions.Children.Add(Ui.Button("复制并完成",async()=>await Copy(),"Ctrl+C / Enter",true));heading.Children.Add(actions);var info=new StackPanel();info.Children.Add(Ui.Text("标注图片",19));info.Children.Add(Ui.Text($"{document.Width:N0} × {document.Height:N0} 像素",12,true));heading.Children.Add(info);top.Children.Add(heading);
-        var toolbar=new StackPanel();var tools=new WrapPanel{Margin=new Thickness(0,0,0,6)};foreach(string label in new[]{"选择","矩形","椭圆","箭头","文字","编号","画笔","遮挡","高亮","马赛克","裁剪"}){var b=Ui.Button(label,()=>SelectTool(label));b.Padding=new Thickness(10,5,10,5);toolButtons[label]=b;tools.Children.Add(b);}toolbar.Children.Add(tools);
-        var style=new WrapPanel{VerticalAlignment=VerticalAlignment.Center};var colorCaption=Ui.Text("颜色",12,true);colorCaption.Margin=new Thickness(4,8,10,4);style.Children.Add(colorCaption);foreach(var choice in new[]{(Hex:"#F05252",Name:"红色"),(Hex:"#F5A623",Name:"橙色"),(Hex:"#39A96B",Name:"绿色"),(Hex:"#485BC1",Name:"蓝色"),(Hex:"#FFFFFF",Name:"白色"),(Hex:"#17233D",Name:"深色")}){string c=choice.Hex;var b=Ui.Describe(Ui.Button("",()=>{if(!CanRunAction())return;color=(Color)ColorConverter.ConvertFromString(c);ApplyStyle();},"标注颜色："+choice.Name+"（"+c+"）"),"标注颜色："+choice.Name);var swatch=new System.Windows.Shapes.Ellipse{Width=15,Height=15,Fill=Ui.Brush(c),StrokeThickness=1.2};swatch.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,"SwatchOutline");colorButtons[(Color)ColorConverter.ConvertFromString(c)]=b;b.Content=swatch;b.Width=34;b.Padding=new Thickness(6);style.Children.Add(b);}var widthCaption=Ui.Text("线宽",12,true);widthCaption.Margin=new Thickness(14,8,4,4);style.Children.Add(widthCaption);widthChoice=Ui.Describe(new ComboBox{ItemsSource=new double[]{2,3,5,8,12},SelectedItem=3.0,Width=76,Margin=new Thickness(4,3,12,3)},"标注线宽","选择当前或后续标注的线宽。");widthChoice.SelectionChanged+=(_,_)=>{if(!syncingSelectionStyle && widthChoice.SelectedItem is double v && CanRunAction()){strokeWidth=v;ApplyStyle();}};style.Children.Add(widthChoice);
+        var top = new StackPanel { Margin = new Thickness(16, 9, 16, 6) };
+        DockPanel.SetDock(top, Dock.Top);
+        root.Children.Add(top);
+        var heading = new DockPanel { Margin = new Thickness(0, 0, 0, 6) };
+        var actions = new WrapPanel { HorizontalAlignment = HorizontalAlignment.Right };
+        DockPanel.SetDock(actions, Dock.Right);
+        actions.Children.Add(Ui.Button("另存为…", Save, "Ctrl+S"));
+        actions.Children.Add(Ui.Button("贴到桌面", Pin, "Ctrl+T"));
+        recognizeButton = Ui.Button("识别文字", async () => await Recognize(), "在本机识别中英文");
+        actions.Children.Add(recognizeButton);
+        actions.Children.Add(Ui.Button("复制并完成", async () => await Copy(), "Ctrl+C / Enter", true));
+        heading.Children.Add(actions);
+        var info = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var title = Ui.Text("标注图片", 19);
+        title.FontWeight = FontWeights.SemiBold;
+        info.Children.Add(title);
+        var size = Ui.Text($"{document.Width:N0} × {document.Height:N0} 像素", 12, true);
+        size.Margin = new Thickness(14, 2, 0, 0);
+        size.VerticalAlignment = VerticalAlignment.Center;
+        info.Children.Add(size);
+        heading.Children.Add(info);
+        top.Children.Add(heading);
+
+        var toolbar = new StackPanel();
+        toolbar.Children.Add(BuildTools());
+        var style=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+        var colorCaption=Ui.Text("颜色",12,true);colorCaption.Margin=new Thickness(4,8,6,4);style.Children.Add(colorCaption);
+        foreach(var choice in new[]{(Hex:"#F05252",Name:"红色"),(Hex:"#F5A623",Name:"橙色"),(Hex:"#39A96B",Name:"绿色"),(Hex:"#485BC1",Name:"蓝色"),(Hex:"#FFFFFF",Name:"白色"),(Hex:"#17233D",Name:"深色")}){string c=choice.Hex;var b=Ui.Describe(Ui.Button("",()=>{if(!CanRunAction())return;color=(Color)ColorConverter.ConvertFromString(c);ApplyStyle();},"标注颜色："+choice.Name+"（"+c+"）"),"标注颜色："+choice.Name);var swatch=new System.Windows.Shapes.Ellipse{Width=15,Height=15,Fill=Ui.Brush(c),StrokeThickness=1.2};swatch.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,"SwatchOutline");colorButtons[(Color)ColorConverter.ConvertFromString(c)]=b;b.Content=swatch;b.Width=34;b.Padding=new Thickness(6);style.Children.Add(b);}
+        var widthCaption=Ui.Text("线宽",12,true);widthCaption.Margin=new Thickness(12,8,4,4);style.Children.Add(widthCaption);widthChoice=Ui.Describe(new ComboBox{ItemsSource=new double[]{2,3,5,8,12},SelectedItem=3.0,Width=76,Margin=new Thickness(4,3,4,3)},"标注线宽","选择当前或后续标注的线宽。");widthChoice.SelectionChanged+=(_,_)=>{if(!syncingSelectionStyle && widthChoice.SelectedItem is double v && CanRunAction()){strokeWidth=v;ApplyStyle();}};style.Children.Add(widthChoice);
         undo = Ui.Button("撤销", UndoEdit);
         redo = Ui.Button("重做", RedoEdit);
-        ToolTipService.SetShowOnDisabled(undo, true);
-        ToolTipService.SetShowOnDisabled(redo, true);
-        style.Children.Add(undo);
-        style.Children.Add(redo);
-        deleteSelection=Ui.Button("删除选中",DeleteSelected,"Delete");resetCrop=Ui.Button("取消裁剪",()=>{if(CanRunAction())Document.SetCrop(new Rect(0,0,Document.Width,Document.Height));});ToolTipService.SetShowOnDisabled(deleteSelection,true);ToolTipService.SetShowOnDisabled(resetCrop,true);style.Children.Add(deleteSelection);style.Children.Add(resetCrop);foreach(var action in style.Children.OfType<Button>().Where(button=>button.Content is string))action.Padding=new Thickness(8,6,8,6);toolbar.Children.Add(style);var toolbarCard=Ui.Card(toolbar);toolbarCard.Padding=new Thickness(10,8,10,8);toolbarCard.Margin=new Thickness(0);top.Children.Add(toolbarCard);
-        status=Ui.Text("选择工具可移动标注；拖动右下角手柄调整尺寸，双击文字修改。",12,true);status.Margin=new Thickness(18,8,18,10);var statusHost=new ScrollViewer{Content=status,MaxHeight=68,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Focusable=false};DockPanel.SetDock(statusHost,Dock.Bottom);root.Children.Add(statusHost);
+        deleteSelection = Ui.Button("删除选中", DeleteSelected, "Delete");
+        resetCrop = Ui.Button("取消裁剪", () =>
+        {
+            if (CanRunAction()) Document.SetCrop(new Rect(0, 0, Document.Width, Document.Height));
+        });
+        var commands = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        foreach (var action in new[] { undo, redo, deleteSelection, resetCrop })
+        {
+            ToolTipService.SetShowOnDisabled(action, true);
+            action.Padding = new Thickness(8, 6, 8, 6);
+            commands.Children.Add(action);
+        }
+        var options = new DockPanel();
+        options.Children.Add(style);
+        options.Children.Add(commands);
+        toolbar.Children.Add(options);
+        var toolbarCard = Ui.Card(toolbar);
+        toolbarCard.Padding = new Thickness(10, 6, 10, 6);
+        toolbarCard.Margin = new Thickness(0);
+        top.Children.Add(toolbarCard);
+        status=Ui.Text("",12,true);status.Margin=new Thickness(18,8,18,10);var statusHost=new ScrollViewer{Content=status,MaxHeight=68,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Focusable=false};DockPanel.SetDock(statusHost,Dock.Bottom);root.Children.Add(statusHost);
         copyOcrButton=Ui.Button("复制全文",async()=>await CopyRecognizedText(),primary:true);var ocrFrame=BuildOcrPanel();DockPanel.SetDock(ocrFrame,Dock.Right);root.Children.Add(ocrFrame);
         var workspace=new DockPanel{Margin=new Thickness(16,0,16,12)};var viewBar=new DockPanel{Margin=new Thickness(0,0,0,6)};DockPanel.SetDock(viewBar,Dock.Top);var zoomActions=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Right};DockPanel.SetDock(zoomActions,Dock.Right);zoomActions.Children.Add(Ui.Describe(Ui.Button("−",()=>SetZoom(zoom/1.2),"缩小视图"),"缩小视图"));zoomActions.Children.Add(Ui.Describe(Ui.Button("100%",()=>SetZoom(1),"恢复 100% 视图"),"恢复 100% 视图"));zoomActions.Children.Add(Ui.Describe(Ui.Button("+",()=>SetZoom(zoom*1.2),"放大视图"),"放大视图"));fitButton=Ui.Button("适应窗口",FitView,"随窗口和文字面板自动调整预览");zoomActions.Children.Add(fitButton);viewBar.Children.Add(zoomActions);zoomLabel.VerticalAlignment=VerticalAlignment.Center;viewBar.Children.Add(zoomLabel);workspace.Children.Add(viewBar);
         surface=new EditorSurface(Document,()=>tool,()=>color,()=>strokeWidth,EditText,SetStatus,InvalidateOcr,()=>zoom);surface.SelectionChanged+=SyncSelectionStyle;canvas.Width=Document.Width;canvas.Height=Document.Height;canvas.Children.Add(surface);surface.Width=Document.Width;surface.Height=Document.Height;
-        viewport=new ScrollViewer{Content=canvas,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Padding=new Thickness(24),HorizontalContentAlignment=HorizontalAlignment.Center,VerticalContentAlignment=VerticalAlignment.Center};viewport.SetResourceReference(Control.BackgroundProperty,"Workspace");viewport.SizeChanged+=(_,_)=>{ApplyAutoFit();UpdateTextEditorLayout(true);};viewport.ScrollChanged+=(_,e)=>{if(e.ViewportWidthChange!=0||e.ViewportHeightChange!=0)UpdateTextEditorLayout(true);};var paper=new Border{Child=viewport,CornerRadius=new CornerRadius(10),BorderThickness=new Thickness(1)};paper.SetResourceReference(Border.BorderBrushProperty,"Line");workspace.Children.Add(paper);root.Children.Add(workspace);
+        viewport=new ScrollViewer{Content=canvas,HorizontalScrollBarVisibility=ScrollBarVisibility.Auto,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Padding=new Thickness(24),HorizontalContentAlignment=HorizontalAlignment.Center,VerticalContentAlignment=VerticalAlignment.Center};viewport.SizeChanged+=(_,_)=>{ApplyAutoFit();UpdateTextEditorLayout(true);};viewport.ScrollChanged+=(_,e)=>{if(e.ViewportWidthChange!=0||e.ViewportHeightChange!=0)UpdateTextEditorLayout(true);};var paper=new Border{Child=viewport,CornerRadius=new CornerRadius(10),BorderThickness=new Thickness(1)};paper.SetResourceReference(Border.BackgroundProperty,"Workspace");paper.SetResourceReference(Border.BorderBrushProperty,"Line");workspace.Children.Add(paper);root.Children.Add(workspace);
         Document.Changed+=OnChanged;Closing+=(_,e)=>{if(!App.Instance.Quitting&&!CommitText())e.Cancel=true;};Closed+=(_,_)=>{closed=true;InvalidateOcrCopy();ocrCancel?.Cancel();Document.Changed-=OnChanged;};PreviewKeyDown+=OnKey;CommandManager.AddPreviewExecutedHandler(this,OnTextClipboardCommand);
         SelectTool("选择");UpdateColorButtons();Ui.Select(fitButton,true);OnChanged(this,EventArgs.Empty);
     }
     private bool CanRunAction(){if(closed)return false;if(copying){SetStatus("正在复制，请稍候；完成后可继续操作。");return false;}if(surface?.HasActiveGesture==true){SetStatus("请先松开鼠标完成当前操作，或按 Esc 取消。");return false;}return true;}
-    private void SelectTool(string value){if(!CanRunAction()||!CommitText())return;tool=value;surface.ClearSelection();foreach(var item in toolButtons)Ui.Select(item.Value,item.Key==value);SetStatus(value=="遮挡"?"实色遮挡会以不透明像素覆盖内容；复制、保存和 OCR 使用遮挡后的图像。":value=="裁剪"?"拖动裁剪区域；撤销可恢复。":value=="马赛克"?"马赛克仅为视觉效果，保密请使用实色遮挡。":value=="画笔"?"画笔：点击画点，拖动绘制笔迹；Esc 取消当前笔迹。":"当前工具："+value);}
+    private UniformGrid BuildTools()
+    {
+        var row = new UniformGrid { Rows = 1, Margin = new Thickness(0, 0, 0, 4) };
+        foreach (var (label, help, path) in new[]
+        {
+            ("选择", "拖动标注移动位置，拖动右下角手柄调整大小，双击文字可修改。", "M4 3L20 13L13 14L9 21Z"),
+            ("矩形", "拖动绘制矩形框。", "M3 5H21V19H3Z"),
+            ("椭圆", "拖动绘制椭圆框。", "M2.5 12A9.5 7.5 0 1 0 21.5 12A9.5 7.5 0 1 0 2.5 12Z"),
+            ("箭头", "从起点拖到要指向的位置。", "M4 20L20 4M8 4H20V16"),
+            ("文字", "点击图片添加文字，双击已有文字可修改。", "M4 8V4H20V8M12 4V20M8 20H16"),
+            ("编号", "点击图片添加下一个序号。", "M4 9H21M3 15H20M10 4L7 20M17 4L14 20"),
+            ("画笔", "点击画点，拖动绘制笔迹，按 Esc 取消当前笔迹。", "M3 21L4 16L17 3L21 7L8 20ZM14 6L18 10"),
+            ("遮挡", "拖动添加不透明色块。复制、保存和识别使用遮挡后的图像。", "M3 7H21V17H3ZM6 10H18M6 12H18M6 14H18"),
+            ("高亮", "拖动绘制半透明色块，突出显示重点。", "M4 14L15 3L21 9L10 20ZM6 16L3 19H9M14 21H21"),
+            ("马赛克", "马赛克仅作视觉效果，敏感内容请用实色遮挡。", "M4 4H10V10H4ZM14 4H20V10H14ZM4 14H10V20H4ZM14 14H20V20H14Z"),
+            ("裁剪", "拖动框选保留区域，可用撤销或取消裁剪恢复。", "M6 2V18H22M2 6H18V22")
+        })
+        {
+            var button = Ui.Describe(Ui.Button(label, () => SelectTool(label), help), label, help);
+            button.Padding = new Thickness(3, 5, 3, 5);
+            button.Tag = Geometry.Parse(path);
+            toolButtons.Add(label, button);
+            row.Children.Add(button);
+        }
+        // Keep text labels visible at the minimum window width, even with OCR open.
+        DataTemplate? icons = null;
+        row.SizeChanged += (_, e) =>
+        {
+            if ((e.NewSize.Width >= 940) == (e.PreviousSize.Width >= 940)) return;
+            if (e.NewSize.Width >= 940)
+                icons ??= (DataTemplate)System.Windows.Markup.XamlReader.Parse("""
+                    <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+                      <StackPanel Orientation="Horizontal">
+                        <Viewbox Width="18" Height="18" Margin="0,0,6,0">
+                          <Path Width="24" Height="24" StrokeThickness="1.8" StrokeLineJoin="Round"
+                                StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                Data="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}"
+                                Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                        </Viewbox>
+                        <TextBlock Text="{Binding}" VerticalAlignment="Center"/>
+                      </StackPanel>
+                    </DataTemplate>
+                    """);
+            foreach (var b in toolButtons.Values) b.ContentTemplate = e.NewSize.Width >= 940 ? icons : null;
+        };
+        return row;
+    }
+
+    private void SelectTool(string value)
+    {
+        if (!CanRunAction() || !CommitText()) return;
+        tool = value;
+        surface.ClearSelection();
+        Ui.SelectGroup(toolButtons, value);
+        SetStatus(AutomationProperties.GetHelpText(toolButtons[value]));
+    }
     private void SetZoom(double v){if(!CanRunAction())return;autoFit=false;Ui.Select(fitButton,false);SetViewScale(Math.Clamp(v,.05,8));}
     private void SetViewScale(double value){if(Math.Abs(zoom-value)>1e-7){zoom=value;canvas.LayoutTransform=new ScaleTransform(zoom,zoom);surface.InvalidateVisual();}zoomLabel.Text=$"预览 {zoom*100:0.#}%";UpdateTextEditorLayout(true);}
     private void FitView(){if(!CanRunAction())return;autoFit=true;Ui.Select(fitButton,true);ApplyAutoFit();}
     private void ApplyAutoFit(){if(!autoFit||viewport==null||surface.HasActiveGesture||viewport.ActualWidth<=0||viewport.ActualHeight<=0)return;double width=Math.Max(1,viewport.ActualWidth-viewport.Padding.Left-viewport.Padding.Right-24),height=Math.Max(1,viewport.ActualHeight-viewport.Padding.Top-viewport.Padding.Bottom-24);SetViewScale(Math.Min(1,Math.Min(width/Document.Width,height/Document.Height)));}
     private void SetStatus(string text)=>status.Text=text;
-    private void UpdateColorButtons(){foreach(var entry in colorButtons)Ui.Select(entry.Value,entry.Key==color);}
+    private void UpdateColorButtons() => Ui.SelectGroup(colorButtons, color);
     private void SyncSelectionStyle(Annotation? selected)
     {
         UpdateEditingActions();

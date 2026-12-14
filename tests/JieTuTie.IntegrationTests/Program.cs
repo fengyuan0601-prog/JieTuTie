@@ -70,6 +70,17 @@ internal static partial class Program
                 Console.WriteLine($"PASS: {Results.Count} editor and overlay text checks without native windows.");
                 return 0;
             }
+            if (args.SequenceEqual(new[] { "--editor-tools-only" }))
+            {
+                TestEditorTools();
+                TestStyledControls();
+                TestEditorViewFit();
+                TestSelectionInteraction();
+                TestEditorTextCommit();
+                TestUiContrast();
+                Console.WriteLine($"PASS: {Results.Count} editor layout, tool and selection checks.");
+                return 0;
+            }
             if (args.SequenceEqual(new[] { "--frame-crop-only" }))
             {
                 MeasureFrameSelections();
@@ -140,6 +151,7 @@ internal static partial class Program
             TestTextCardPlacement();
             TestStaleTextCardActions();
             TestAccessibilityNames(app);
+            TestEditorTools();
             TestEditorViewFit();
             TestStyledControls();
             TestThemedScrollBars();

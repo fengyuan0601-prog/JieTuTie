@@ -487,11 +487,7 @@ public static partial class CaptureOverlay
             {
                 selectionSize.Text = $"{r.Width:N0} × {r.Height:N0} px";
                 AutomationProperties.SetName(selectionSize, "选区尺寸 " + selectionSize.Text);
-                foreach (var (tool, button) in toolButtons)
-                {
-                    Ui.Select(button, tool == session.Tool);
-                    if (tool != session.Tool) button.BorderBrush = Brushes.Transparent;
-                }
+                Ui.SelectGroup(toolButtons, session.Tool);
                 Ui.Select(redInk, ((SolidColorBrush)redInk.Tag).Color == session.AnnotationColor);
                 Ui.Select(darkInk, ((SolidColorBrush)darkInk.Tag).Color == session.AnnotationColor);
                 toolbar.Measure(new Size(toolbar.Width, double.PositiveInfinity));

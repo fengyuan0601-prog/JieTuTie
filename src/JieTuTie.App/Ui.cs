@@ -71,6 +71,15 @@ internal static partial class Ui
         else{button.ClearValue(Control.BackgroundProperty);button.ClearValue(Control.ForegroundProperty);button.ClearValue(Control.BorderBrushProperty);button.ClearValue(Control.FontWeightProperty);}
         AutomationProperties.SetItemStatus(button,selected?"当前选中":"");
     }
+    public static void SelectGroup<T>(System.Collections.Generic.Dictionary<T, Button> buttons, T selected) where T : notnull
+    {
+        foreach (var (key, button) in buttons)
+        {
+            bool active = key.Equals(selected);
+            Select(button, active);
+            if (!active) button.BorderBrush = Brushes.Transparent;
+        }
+    }
     public static FrameworkElement Glyph(string kind,bool light=false)
     {
         string data = kind switch

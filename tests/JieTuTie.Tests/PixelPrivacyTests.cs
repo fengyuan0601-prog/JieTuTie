@@ -58,6 +58,36 @@ internal static partial class Program
 
     private static void RunPixelPrivacyTests()
     {
+        foreach (string kind in new[] { "direct", "crop", "scaled", "converted", "frame" })
+        Test($"document detaches {kind} pixels from a frozen render target that can still be cleared", () =>
+        {
+            var target = (RenderTargetBitmap)DocumentRenderer.Render(new CaptureDocument(Solid(16, 16, Colors.Blue)));
+            BitmapSource input = kind switch
+            {
+                "crop" => new CroppedBitmap(target, new Int32Rect(2, 3, 8, 8)),
+                "scaled" => new TransformedBitmap(target, new ScaleTransform(.5, .5)),
+                "converted" => new FormatConvertedBitmap(target, PixelFormats.Bgra32, null, 0),
+                "frame" => BitmapFrame.Create(target),
+                _ => target
+            };
+            if (!input.IsFrozen) input.Freeze();
+            var doc = new CaptureDocument(input);
+            Equal(Colors.Blue, Pixel(doc.Source, 2, 2));
+            target.Clear();
+            Equal((byte)0, Pixel(target, 2, 2).A);
+            Equal(Colors.Blue, Pixel(doc.Source, 2, 2));
+            Equal(Colors.Blue, Pixel(DocumentRenderer.Render(doc), 2, 2));
+            True(doc.Source.IsFrozen && doc.Source.PixelWidth == input.PixelWidth && doc.Source.PixelHeight == input.PixelHeight);
+            Equal(0L, doc.Revision);
+        });
+        Test("independent frozen capture and import buffers remain zero-copy document inputs", () =>
+        {
+            var capture = Solid(16, 16, Colors.Blue);
+            var import = new WriteableBitmap(capture);
+            import.Freeze();
+            True(ReferenceEquals(capture, new CaptureDocument(capture).Source));
+            True(ReferenceEquals(import, new CaptureDocument(import).Source));
+        });
         Test("changing a hidden pixel cannot change a visible part of a mosaic block", () =>
         {
             BitmapSource Export(Color secret)

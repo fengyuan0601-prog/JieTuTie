@@ -39,8 +39,14 @@ public sealed class CaptureDocument
         this.annotationBudgetBytes=annotationBudgetBytes;this.historyBudgetBytes=historyBudgetBytes;
         ArgumentNullException.ThrowIfNull(source);
         ValidateDimensions(source.PixelWidth, source.PixelHeight);
-        // Freeze a private bitmap when needed; callers cannot later mutate the captured pixels.
-        if (!source.IsFrozen) { source = source.Clone(); source.Freeze(); }
+        // Even a frozen RenderTargetBitmap can be cleared, including through a
+        // chain of frozen views. Detach those pixels before taking ownership.
+        if (!source.IsFrozen || source is RenderTargetBitmap or CroppedBitmap or TransformedBitmap
+            or FormatConvertedBitmap or ColorConvertedBitmap or BitmapFrame)
+        {
+            source = new WriteableBitmap(source);
+            source.Freeze();
+        }
         Source = source;
         SourceKind = sourceKind;
         CropBounds = new Rect(0, 0, Width, Height);

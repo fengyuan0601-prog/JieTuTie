@@ -55,6 +55,18 @@ internal static partial class Program
             }
             if(args.Contains("--editor-delete-only")){TestEditorUnavailableDelete();TestEditorTextCancellation();Console.WriteLine($"PASS: {Results.Count} own pending-text delete/cancel checks; no native input or clipboard.");return 0;}
             if(args.Contains("--overlay-drag-keys-only")){TestOverlayDragKeys();return 0;}
+            if (args.SequenceEqual(new[] { "--text-card-only" }))
+            {
+                TestStaleTextCardActions();
+                TestTextEditorLayout();
+                TestEditorTextCancellation();
+                TestEditorUnavailableDelete();
+                TestEditorUnavailableHistory();
+                TestInlineTextCard();
+                TestInlineTextCancellation();
+                Console.WriteLine($"PASS: {Results.Count} editor and overlay text checks without native windows.");
+                return 0;
+            }
             if (args.SequenceEqual(new[] { "--overlay-tools-only" }))
             {
                 TestOverlayTools();
@@ -114,6 +126,7 @@ internal static partial class Program
             TestUiContrast();
             TestAnnotationTextInputContrast();
             TestTextEditorLayout();
+            TestStaleTextCardActions();
             TestAccessibilityNames(app);
             TestEditorViewFit();
             TestStyledControls();

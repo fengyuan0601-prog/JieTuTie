@@ -63,9 +63,14 @@ internal static partial class Program
             }
             using(var failed=new InlineTextFixture(limited:true))
             {
-                Set(failed.Session,"AnnotationColor",Colors.White);failed.Show(new Point(870,500));var input=Field<TextBox>(failed.Window,"textEditor");input.Text=new string('字',1000);long revision=failed.Document.Revision;bool committed=(bool)failed.Window.GetType().GetMethod("CommitTextEditor",Private)!.Invoke(failed.Window,null)!;ArrangeContent(failed.Window,900,600);var card=Field<Border>(failed.Window,"textEditorCard");var error=Field<TextBlock>(failed.Window,"textEditorError");
+                Set(failed.Session,"AnnotationColor",Colors.White);failed.Show(new Point(870,500));var input=Field<TextBox>(failed.Window,"textEditor");input.Text=new string('字',1000);long revision=failed.Document.Revision;bool committed=(bool)failed.Window.GetType().GetMethod("CommitTextEditor",Private)!.Invoke(failed.Window,null)!;ArrangeContent(failed.Window,900,600);var card=Field<Border>(failed.Window,"textEditorCard");
+                var error = LogicalDescendants(card).OfType<TextBlock>().Single(t => t.Text.Contains("输入已保留"));
                 Check(!committed&&ReferenceEquals(input,FieldOrNull(failed.Window,"textEditor"))&&input.Text.Length==1000&&failed.Document.Revision==revision&&error.Visibility==Visibility.Visible&&InlineCardFits(failed),theme+" inline failed commit retains the same bounded draft and reports a local failure");
-                Check(AutomationProperties.GetItemStatus(input).Contains("保留")&&Field<TextBlock>(failed.Window,"textEditorHint").Visibility==Visibility.Collapsed&&error.ToolTip is string message&&message.Contains("容量预算"),theme+" inline error feedback is accessible and explains the actual capacity refusal");
+                bool hintVisible = LogicalDescendants(card).OfType<TextBlock>().Any(t =>
+                    t.Visibility == Visibility.Visible && t.Text.Contains("Enter 换行"));
+                Check(AutomationProperties.GetItemStatus(input).Contains("保留") && !hintVisible &&
+                    error.ToolTip is string message && message.Contains("容量预算"),
+                    theme + " inline error feedback is accessible and explains the actual capacity refusal");
                 var done=LogicalDescendants(card).OfType<Button>().Single(button=>AutomationProperties.GetName(button)=="完成选区文字输入");input.Text="可重试\n保留换行";done.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));var saved=failed.Document.Annotations.Single();Check(saved.Text=="可重试\n保留换行"&&saved.FontSize==24&&saved.Color==Colors.White&&FieldOrNull(failed.Window,"textEditorCard")==null,theme+" inline corrected input commits through the same completion action after failure");
                 failed.Show(new Point(850,470));var pending=Field<TextBox>(failed.Window,"textEditor");pending.Text="明确取消的草稿";revision=failed.Document.Revision;Set(failed.Session,"Done",true);Invoke(failed.Window,"CommitTextEditor");Check(failed.Document.Revision==revision&&FieldOrNull(failed.Window,"textEditorCard")==null&&FieldOrNull(failed.Window,"textEditor")==null,theme+" cancelled inline capture removes its card without committing the pending draft");
             }

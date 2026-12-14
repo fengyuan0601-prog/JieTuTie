@@ -62,7 +62,9 @@ internal static partial class Program
             {
                 ArrangeContent(failed,760,500);var annotation=new Annotation{Kind=AnnotationKind.Text,Start=new Point(30,30),Text=new string('字',2000)};Invoke(failed,"EditText",annotation);var input=Field<TextBox>(failed,"editingText");
                 bool committed=(bool)failed.GetType().GetMethod("CommitText",Private)!.Invoke(failed,null)!;ArrangeContent(failed,760,500);DrainTextLayout(failed);
-                Check(!committed&&ReferenceEquals(FieldOrNull(failed,"editingText"),input)&&input.Text==annotation.Text&&limited.Revision==0&&Field<TextBlock>(failed,"textEditError").Visibility==Visibility.Visible&&AutomationProperties.GetItemStatus(input).Contains("仍保留")&&TextCardFitsExtent(failed)&&TextCardFitsVisibleViewport(failed),theme+" failed text commit keeps the draft and exposes wholly visible inline failure feedback");
+                bool visibleError = LogicalDescendants(Field<Border>(failed, "textEditor")).OfType<TextBlock>()
+                    .Any(t => t.Visibility == Visibility.Visible && t.Text.Contains("输入已保留"));
+                Check(!committed&&ReferenceEquals(FieldOrNull(failed,"editingText"),input)&&input.Text==annotation.Text&&limited.Revision==0&&visibleError&&AutomationProperties.GetItemStatus(input).Contains("仍保留")&&TextCardFitsExtent(failed)&&TextCardFitsVisibleViewport(failed),theme+" failed text commit keeps the draft and exposes wholly visible inline failure feedback");
                 input.Text="可重试";var done=LogicalDescendants(Field<Border>(failed,"textEditor")).OfType<Button>().Single(button=>System.Windows.Automation.AutomationProperties.GetName(button)=="完成文字输入");done.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
                 Check(limited.Annotations.Single().Text=="可重试"&&FieldOrNull(failed,"editingText")==null&&FieldOrNull(failed,"textEditor")==null,theme+" a corrected draft can commit through the same completion action after failure");
             }

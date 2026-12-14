@@ -9,6 +9,8 @@ using System.Threading.Tasks;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using JieTuTie.Core;
+using JieTuTie.Imaging;
 using JieTuTie.Platform;
 
 internal static partial class Program
@@ -16,6 +18,7 @@ internal static partial class Program
     private static int TestClipboardEncoding()
     {
         int checks=0;void Check(bool result,string name){if(!result)throw new InvalidOperationException(name);checks++;Console.WriteLine("PASS "+name);}
+        TestProtectedImageFormats(Check);
         string Hash(byte[] bytes)=>Convert.ToHexString(SHA256.HashData(bytes)).ToLowerInvariant();
         using var reference=JsonDocument.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory,"samples","clipboard-encoding-v1.json")));
         Check(reference.RootElement.GetProperty("version").GetString()=="jietutie-clipboard-encoding-v1"&&reference.RootElement.GetProperty("componentSha256").GetString()=="9f0969f477ccc2e4933b0b929a7b620ae4818d8d73d7c984d8dc63e71e3ec685"&&reference.RootElement.GetProperty("cases").GetArrayLength()==4,"clipboard reference identifies all four actual frozen .33 cases");
@@ -56,5 +59,34 @@ internal static partial class Program
         Check(!copying.GetAwaiter().GetResult()&&latest()&&sourceGuardCalls>=2&&sourceGuardCalls<=3,"actual image pipeline rejects obsolete output and keeps its caller predicate on the dispatcher");
         Check(typeof(ClipboardService).GetField("owner",BindingFlags.Static|BindingFlags.NonPublic)!.GetValue(null)==null,"image encoding and supersession checks never create a native clipboard owner");
         return checks;
+    }
+
+    private static void TestProtectedImageFormats(Action<bool, string> check)
+    {
+        // Directly exercise the encoders. No write request, native owner, or OS data.
+        var encode = typeof(ClipboardService).GetMethod("EncodeImage", BindingFlags.NonPublic | BindingFlags.Static)!
+            .CreateDelegate<Func<BitmapSource, (byte[] Png, byte[] Dib)>>();
+        (byte[] Png, byte[] Dib) Render(byte value, bool crop)
+        {
+            var data = Enumerable.Repeat((byte)255, 18 * 18 * 4).ToArray();
+            data[(4 * 18 + 4) * 4 + 1] = value;
+            var source = BitmapSource.Create(18, 18, 96, 96, PixelFormats.Bgra32, null, data, 72);
+            source.Freeze();
+            var doc = new CaptureDocument(source);
+            doc.Add(new Annotation { Kind = AnnotationKind.Mosaic, End = new(18,18), StrokeWidth = 3 });
+            if (crop) doc.SetCrop(new(5,0,13,18));
+            else doc.Add(new Annotation { Kind = AnnotationKind.SolidRedaction, Start = new(4,4), End = new(5,5), Color = Colors.Black });
+            var flat = new FormatConvertedBitmap(DocumentRenderer.Render(doc), PixelFormats.Bgra32, null, 0);
+            flat.Freeze();
+            return encode(flat);
+        }
+        foreach (bool crop in new[] { false, true })
+        {
+            var first = Render(0, crop);
+            var second = Render(255, crop);
+            string boundary = crop ? "cropped" : "redacted";
+            check(first.Png.Length > 8 && first.Png.SequenceEqual(second.Png), $"PNG payload independent of {boundary} mosaic sample");
+            check(first.Dib.Length > 40 && first.Dib.SequenceEqual(second.Dib), $"DIB payload independent of {boundary} mosaic sample");
+        }
     }
 }

@@ -74,8 +74,21 @@ public static partial class CaptureOverlay
         internal void Hover(Point point)
         {
             if (Done || HasSelection || Dragging) return;
-            Selection = candidates.FirstOrDefault(r => DesktopCapture.Contains(r, point));
-            if (Selection.Width == 0) Selection = (Windows.FirstOrDefault(w => DesktopCapture.Contains(w.Monitor.Bounds, point)) ?? Windows[0]).Monitor.Bounds;
+            var target = Int32Rect.Empty;
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                var candidate = candidates[i];
+                if (DesktopCapture.Contains(candidate, point)) { target = candidate; break; }
+            }
+            if (target.Width == 0)
+            {
+                if (Windows.Count == 0) return;
+                target = Windows[0].Monitor.Bounds;
+                foreach (var window in Windows)
+                    if (DesktopCapture.Contains(window.Monitor.Bounds, point)) { target = window.Monitor.Bounds; break; }
+            }
+            if (Selection == target) return;
+            Selection = target;
             Refresh();
         }
         internal void Begin(Point point)
@@ -356,17 +369,37 @@ public static partial class CaptureOverlay
             Background = Brushes.Black; Cursor = Cursors.Cross; Title = "截图钉 · 选择区域"; Focusable = true;
             var image = new CroppedBitmap(session.Frame.Image, new Int32Rect(monitor.Bounds.X - session.Frame.Bounds.X, monitor.Bounds.Y - session.Frame.Bounds.Y, monitor.Bounds.Width, monitor.Bounds.Height)); image.Freeze();
             Surface = new OverlaySurface(session, monitor, image);
-            buttons = new WrapPanel { Orientation = Orientation.Horizontal };
+            // The canvas arranges the border at its desired size. Reserve both the
+            // padding and border here, so placement and wrapping use the same width.
+            double outer = Math.Clamp(monitor.WorkArea.Width / monitor.ScaleX - 16, 100, 664);
+            double inner = outer - 14;
+            buttons = new WrapPanel { Width = inner };
             Button Add(string label, string hint, Action action, bool cancel = false)
             {
-                var b = new Button { Content = label, ToolTip = hint, MinWidth = 44, Height = 32, Margin = new Thickness(2), Padding = new Thickness(7, 2, 7, 2) };
-                b.Click += (_, _) => { if (cancel || session.CanEditSelection) action(); };
-                buttons.Children.Add(b); return b;
+                var b = Ui.Button(label, () => { if (cancel || session.CanEditSelection) action(); }, hint, label == "复制");
+                Ui.Describe(b, label, hint);
+                b.FontSize = 13;
+                b.MinHeight = b.Height = 32;
+                b.Margin = new Thickness(2);
+                b.Padding = new Thickness(4, 1, 4, 1);
+                b.MinWidth = Math.Max(38, Math.Floor((inner - 144) / 10) - 4) + 14 * Math.Max(0, label.Length - 2);
+                buttons.Children.Add(b);
+                return b;
             }
             foreach (string name in new[] { "选择", "矩形", "椭圆", "箭头", "画笔", "文字", "编号", "高亮", "马赛克", "遮挡" })
-                toolButtons[name] = Add(name, name == "马赛克" ? "马赛克仅为视觉效果；隐藏敏感内容请使用实色遮挡" : "在选区直接使用" + name, () => session.SetTool(name));
-            Add("红", "标注颜色：红色", () => session.SetColor(Color.FromRgb(240,82,82)));
-            Add("黑", "标注颜色：深色", () => session.SetColor(Color.FromRgb(23,35,61)));
+            {
+                var button = toolButtons[name] = Add(name, name == "马赛克" ? "马赛克仅为视觉效果，隐藏敏感内容请使用实色遮挡" : "在选区直接使用" + name, () => session.SetTool(name));
+                button.MinWidth = Math.Max(name.Length * 13 + 10, Math.Floor(inner / 10) - 4);
+            }
+            Button Ink(string label, Color color)
+            {
+                var button = Add(label, "标注颜色 · " + label + "色", () => session.SetColor(color));
+                button.Tag = new SolidColorBrush(color);
+                button.SetResourceReference(ContentControl.ContentTemplateProperty, "InkSample");
+                return button;
+            }
+            redInk = Ink("红", Color.FromRgb(240, 82, 82));
+            darkInk = Ink("黑", Color.FromRgb(23, 35, 61));
             undoHistory = Add("撤销", "撤销 (Ctrl+Z)", () => session.ApplyHistory(false));
             redoHistory = Add("重做", "重做 (Ctrl+Y)", () => session.ApplyHistory(true));
             ToolTipService.SetShowOnDisabled(undoHistory,true);ToolTipService.SetShowOnDisabled(redoHistory,true);
@@ -376,8 +409,13 @@ public static partial class CaptureOverlay
             Add("复制", "复制合成选区 (Ctrl+C / Enter)", () => _ = session.CopyAsync());
             Add("贴图", "贴到桌面 (Ctrl+T)", session.RequestPin);
             Add("取消", "取消截图 (Esc)", () => session.Finish(false), cancel: true);
-            selectionSize=new TextBlock{FontSize=12,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(10,2,6,2),Foreground=Brushes.DimGray,ToolTip="所选区域的像素尺寸；预览缩放不改变导出像素。"};if(Application.Current?.Resources["Muted"] is Brush)selectionSize.SetResourceReference(TextBlock.ForegroundProperty,"Muted");buttons.Children.Add(selectionSize);
-            toolbar = new Border { Background = Brushes.White,BorderBrush=Brushes.LightGray,BorderThickness=new Thickness(1),CornerRadius = new CornerRadius(10), Padding = new Thickness(6), Child = buttons, Visibility = Visibility.Collapsed };
+            selectionSize = new TextBlock { FontSize = 12, VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(8, 2, 0, 2), Foreground = Brushes.DimGray, ToolTip = "所选区域的像素尺寸，预览缩放不改变导出像素。" };
+            if (Application.Current?.Resources["Muted"] is Brush) selectionSize.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
+            buttons.Children.Add(selectionSize);
+            toolbar = new Border { Width = outer, Background = Brushes.White, BorderBrush = Brushes.LightGray,
+                BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(12), Padding = new Thickness(6),
+                Child = buttons, Visibility = Visibility.Collapsed };
             if(Application.Current?.Resources["Card"] is Brush){toolbar.SetResourceReference(Border.BackgroundProperty,"Card");toolbar.SetResourceReference(Border.BorderBrushProperty,"Line");}
             toolbarLayer.Children.Add(toolbar);
             var grid = new Grid(); grid.Children.Add(Surface); grid.Children.Add(toolbarLayer); Content = grid;grid.SizeChanged+=(_,_)=>UpdateTextEditorLayout();
@@ -402,7 +440,7 @@ public static partial class CaptureOverlay
             MouseRightButtonDown += (_, _) => session.Finish(false);
             Closed += (_, _) => { RemoveTextEditor();hwndSource?.RemoveHook(WndProc); if (!session.Done) session.Finish(false); };
         }
-        private readonly Button undoHistory,redoHistory;
+        private readonly Button undoHistory, redoHistory, redInk, darkInk;
         private void UpdateHistoryAction(Button button,bool redo)
         {
             bool available=session.CanApplyHistory(redo);button.IsEnabled=available;string action=redo?"重做":"撤销";
@@ -411,26 +449,39 @@ public static partial class CaptureOverlay
         }
         internal void UpdateToolbar()
         {
-            UpdateHistoryAction(undoHistory,false);UpdateHistoryAction(redoHistory,true);
-            UpdateTextEditorLayout();
+            UpdateHistoryAction(undoHistory, false);
+            UpdateHistoryAction(redoHistory, true);
             var r = session.Selection;
-            var overlaps = DesktopCapture.Intersect(r, Monitor.Bounds);
-            bool host = session.Windows.Where(w => DesktopCapture.Intersect(r, w.Monitor.Bounds).Width > 0 && DesktopCapture.Intersect(r, w.Monitor.Bounds).Height > 0)
-                .OrderByDescending(w => { var i = DesktopCapture.Intersect(r, w.Monitor.Bounds); return (long)i.Width * i.Height; }).FirstOrDefault() == this;
-            toolbar.Visibility = session.ShowActions && session.HasSelection && !session.Dragging && host && overlaps.Width > 0 ? Visibility.Visible : Visibility.Collapsed;
-            toolbar.IsEnabled = !session.Busy;
-            if (toolbar.Visibility != Visibility.Visible) return;
-            selectionSize.Text=$"{r.Width:N0} × {r.Height:N0} px";AutomationProperties.SetName(selectionSize,"选区尺寸："+selectionSize.Text);
-            double width=Math.Min(720,Math.Max(200,Monitor.WorkArea.Width/Monitor.ScaleX-16));
-            buttons.Width=width-8;toolbar.Measure(new Size(width,double.PositiveInfinity));
-            var pos = ToolbarPosition(r, Monitor, width, toolbar.DesiredSize.Height);
-            Canvas.SetLeft(toolbar, pos.X); Canvas.SetTop(toolbar, pos.Y);
-            foreach(var entry in toolButtons)
+            OverlayWindow? host = null;
+            long largest = 0;
+            if (session.ShowActions && session.HasSelection && !session.Dragging)
             {
-                bool selected=entry.Key==session.Tool;
-                if(Application.Current?.Resources["SelectedFill"] is Brush){entry.Value.SetResourceReference(Control.BackgroundProperty,selected?"SelectedFill":"Card");entry.Value.SetResourceReference(Control.ForegroundProperty,selected?"SelectedText":"Text");entry.Value.SetResourceReference(Control.BorderBrushProperty,selected?"Accent":"Line");}
-                else entry.Value.BorderBrush=selected?Brushes.RoyalBlue:Brushes.LightGray;
-                AutomationProperties.SetItemStatus(entry.Value,selected?"当前选中":"");
+                foreach (var window in session.Windows)
+                {
+                    var intersection = DesktopCapture.Intersect(r, window.Monitor.Bounds);
+                    long area = (long)intersection.Width * intersection.Height;
+                    if (area <= largest) continue;
+                    largest = area;
+                    host = window;
+                }
+            }
+            toolbar.Visibility = host == this ? Visibility.Visible : Visibility.Collapsed;
+            toolbar.IsEnabled = !session.Busy;
+            if (host == this)
+            {
+                selectionSize.Text = $"{r.Width:N0} × {r.Height:N0} px";
+                AutomationProperties.SetName(selectionSize, "选区尺寸 " + selectionSize.Text);
+                foreach (var (tool, button) in toolButtons)
+                {
+                    Ui.Select(button, tool == session.Tool);
+                    if (tool != session.Tool) button.BorderBrush = Brushes.Transparent;
+                }
+                Ui.Select(redInk, ((SolidColorBrush)redInk.Tag).Color == session.AnnotationColor);
+                Ui.Select(darkInk, ((SolidColorBrush)darkInk.Tag).Color == session.AnnotationColor);
+                toolbar.Measure(new Size(toolbar.Width, double.PositiveInfinity));
+                var pos = ToolbarPosition(r, Monitor, toolbar.Width, toolbar.DesiredSize.Height);
+                Canvas.SetLeft(toolbar, pos.X);
+                Canvas.SetTop(toolbar, pos.Y);
             }
             UpdateTextEditorLayout();
         }

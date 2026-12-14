@@ -16,6 +16,15 @@ internal static partial class Ui
     {
         Dark = choice == "深色" || choice == "跟随系统" && (Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize", "AppsUseLightTheme", 1) is int v && v == 0);
         var r = Application.Current.Resources;
+        r["InkSample"] = (DataTemplate)XamlReader.Parse("""
+            <DataTemplate xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+              <StackPanel Orientation="Horizontal">
+                <Ellipse Width="10" Height="10" Margin="0,0,4,0" Stroke="{DynamicResource SwatchOutline}"
+                         Fill="{Binding Tag, RelativeSource={RelativeSource AncestorType=Button}}"/>
+                <TextBlock Text="{Binding}"/>
+              </StackPanel>
+            </DataTemplate>
+            """);
         r["Page"] = Brush(Dark ? "#101A2C" : "#EEF1F9"); r["Card"] = Brush(Dark ? "#1B2942" : "#FFFFFF");
         r["Text"] = Brush(Dark ? "#F5F7FF" : "#17233D"); r["Muted"] = Brush(Dark ? "#BAC5DE" : "#586680");
         r["Line"] = Brush(Dark ? "#34435F" : "#D7DFEF"); r["Accent"] = Brush(Dark ? "#A4B4FF" : "#485BC1");

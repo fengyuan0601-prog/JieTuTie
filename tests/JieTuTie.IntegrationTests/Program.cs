@@ -55,6 +55,16 @@ internal static partial class Program
             }
             if(args.Contains("--editor-delete-only")){TestEditorUnavailableDelete();TestEditorTextCancellation();Console.WriteLine($"PASS: {Results.Count} own pending-text delete/cancel checks; no native input or clipboard.");return 0;}
             if(args.Contains("--overlay-drag-keys-only")){TestOverlayDragKeys();return 0;}
+            if (args.SequenceEqual(new[] { "--overlay-tools-only" }))
+            {
+                TestOverlayTools();
+                TestInlineTextCard();
+                TestInlineTextCancellation();
+                TestOverlayHistoryActions();
+                TestOverlayDragKeys();
+                Console.WriteLine($"PASS: {Results.Count} own overlay layout, commands and text checks.");
+                return 0;
+            }
             if(args.Contains("--overlay-history-only")){TestOverlayHistoryActions();Console.WriteLine($"PASS: {Results.Count} own overlay history/draft checks; no native input or clipboard.");return 0;}
             var homeRenderOnly=args.FirstOrDefault(a=>a.StartsWith("--home-render-only=",StringComparison.Ordinal));if(homeRenderOnly!=null){RenderHomeEvidence(app,Path.GetFullPath(homeRenderOnly.Substring("--home-render-only=".Length)),false);return 0;}
             var pinInputResource=args.FirstOrDefault(a=>a.StartsWith("--pin-input-resource-only=",StringComparison.Ordinal));if(pinInputResource!=null){RunPinInputResource(Path.GetFullPath(pinInputResource.Substring("--pin-input-resource-only=".Length)));return 0;}
@@ -125,6 +135,7 @@ internal static partial class Program
             TestSelectionInteraction();
             TestAnnotationDetails();
             TestAnnotationStack();
+            TestOverlayTools();
             TestInlineTextCard();
             TestInlineTextCancellation();
             TestOverlayHistoryActions();

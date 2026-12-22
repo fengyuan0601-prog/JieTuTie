@@ -16,10 +16,10 @@ if (!(Test-Path -LiteralPath $acceptancePath -PathType Leaf)) {
 
 $record = Get-Content -LiteralPath $acceptancePath -Raw -Encoding utf8 | ConvertFrom-Json -AsHashtable
 if ($record -isnot [System.Collections.IDictionary] -or
-    [string]$record['version'] -notmatch '^\d+\.\d+\.\d+$') {
+    $record['version'] -isnot [string] -or $record['version'] -notmatch '\A\d+\.\d+\.\d+\z') {
     throw '验收记录必须提供正式数字版本号。'
 }
-$version = [string]$record['version']
+$version = $record['version']
 $requiresFiles = [int]($version.Split('.')[0]) -ge 2
 $recordRoot = [IO.Path]::GetDirectoryName($acceptancePath)
 
@@ -60,10 +60,12 @@ if (!$configurations -or $configurations -isnot [System.Collections.IList]) {
 $seenConfigurations = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 foreach ($configuration in $configurations) {
     if ($configuration -isnot [System.Collections.IDictionary] -or
-        $configuration['os'] -ne 'Windows 11 x64' -or
-        [string]$configuration['build'] -notmatch '^\d{5}(\.\d+)?$' -or
-        [string]$configuration['resolution'] -notmatch '^[1-9]\d{2,4}x[1-9]\d{2,4}$' -or
-        [string]$configuration['scale'] -notmatch '^[1-9]\d{1,2}%$') {
+        # An array would turn a comparison into a filter, and an empty result reads as a pass.
+        @('os','build','resolution','scale').Where({ $configuration[$_] -isnot [string] }).Count -or
+        $configuration['os'] -cne 'Windows 11 x64' -or
+        $configuration['build'] -notmatch '\A\d{5}(\.\d+)?\z' -or
+        $configuration['resolution'] -notmatch '\A[1-9]\d{2,4}x[1-9]\d{2,4}\z' -or
+        $configuration['scale'] -notmatch '\A[1-9]\d{1,2}%\z') {
         throw '每组支持配置必须记录 Windows 11 x64 构建号、单屏分辨率和缩放。'
     }
     $configurationName = "$($configuration['build']) / $($configuration['resolution']) / $($configuration['scale'])"
@@ -86,9 +88,9 @@ foreach ($configuration in $configurations) {
 $stageCatalog = Read-ReleaseCatalog -Root $artifactDirectory
 if ($stageCatalog.Count -ne $names.Count) { throw '暂存目录没有完整且独立的三件交付物校验清单。' }
 foreach ($name in $names) {
-    $expected = [string]$hashes[$name]
+    $expected = $hashes[$name]
     $target = Join-Path $artifactDirectory $name
-    if ($expected -notmatch '^[0-9a-fA-F]{64}$' -or !$stageCatalog.ContainsKey($name) -or
+    if ($expected -isnot [string] -or $expected -notmatch '\A[0-9a-fA-F]{64}\z' -or !$stageCatalog.ContainsKey($name) -or
         $stageCatalog[$name] -ne $expected -or !(Test-Path -LiteralPath $target -PathType Leaf) -or
         (Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -ne $expected) {
         throw "暂存包及验收记录哈希不一致：$name"

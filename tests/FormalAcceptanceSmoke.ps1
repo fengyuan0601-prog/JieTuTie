@@ -46,6 +46,22 @@ $report.configurations=@($config)
 $config.resolution=''
 Expect-Rejection 'incomplete support configuration is rejected' '单屏分辨率'
 $config.resolution='1920x1080'
+foreach ($bad in @(
+    @{field='os'; value=@()}, @{field='os'; value=@('Windows 11 x64')}, @{field='os'; value='Windows 10 x64'},
+    @{field='build'; value=@('26000')}, @{field='build'; value=26000},
+    @{field='resolution'; value=@('1920x1080')}, @{field='scale'; value=@('100%')})) {
+    $kept = $config[$bad.field]
+    $config[$bad.field] = $bad.value
+    Expect-Rejection "a configuration $($bad.field) must be the expected text, not a coerced value" '单屏分辨率'
+    $config[$bad.field] = $kept
+}
+$report.version=@($version)
+Expect-Rejection 'a version inside an array is not a version' '正式数字版本'
+$report.version=$version
+$firstHash = $hashes[$names[0]]
+$hashes[$names[0]] = @($firstHash)
+Expect-Rejection 'an artifact hash inside an array is not a hash' '哈希不一致'
+$hashes[$names[0]] = $firstHash
 $report.version='1.0.0-preview.1'
 Expect-Rejection 'preview acceptance cannot be applied to a formal version' '正式数字版本'
 $report.version=$version

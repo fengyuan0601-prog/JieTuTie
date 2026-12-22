@@ -65,11 +65,28 @@ public static class ClipboardService
             }
             var image = Clipboard.GetImage();
             if (image != null) CaptureDocument.ValidateDimensions(image.PixelWidth, image.PixelHeight);
-            if (image?.CanFreeze == true) image.Freeze(); return image;
+            if (image == null) return null;
+            image = RepairAlpha(image);
+            if (image.CanFreeze) image.Freeze();
+            return image;
         }
         catch (ExternalException) { return null; }
         catch (IOException) { return null; }
         catch (NotSupportedException) { return null; }
+    }
+
+    // GDI programs often leave the fourth byte of a 32-bit bitmap at zero. WPF reads that as
+    // fully transparent, which would make every pasted pixel invisible.
+    internal static BitmapSource RepairAlpha(BitmapSource image)
+    {
+        if (image.Format != PixelFormats.Bgra32) return image;
+        var row = new uint[image.PixelWidth];
+        for (int y = 0; y < image.PixelHeight; y++)
+        {
+            image.CopyPixels(new Int32Rect(0, y, row.Length, 1), row, row.Length * 4, 0);
+            foreach (uint pixel in row) if (pixel >> 24 != 0) return image;
+        }
+        return ImageIO.DetachPixels(new FormatConvertedBitmap(image, PixelFormats.Bgr32, null, 0));
     }
 
     internal static BitmapSource DecodePng(Stream stream)

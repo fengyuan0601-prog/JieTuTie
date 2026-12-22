@@ -276,6 +276,7 @@ internal static partial class Program {
   Check(encoded.Dib[42]==255 && encoded.Dib[44]==255 && encoded.Dib[45]==255 && encoded.Dib[46]==255,"DIB opaque red and transparent-to-white conversion");
   using(var pngStream=new MemoryStream(encoded.Png)){var decoded=BitmapFrame.Create(pngStream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);Check(decoded.PixelWidth==2&&decoded.PixelHeight==1,"clean PNG round trip");Check(decoded.Metadata==null||!((BitmapMetadata)decoded.Metadata).ContainsQuery("/tEXt"),"PNG no text metadata");}
   tests+=TestClipboardEncoding();
+  TestClipboardAlpha(Check);
   if(!syntheticOnly) {
   var monitors=DesktopCapture.GetMonitors();var region=new Int32Rect(monitors[0].Bounds.X,monitors[0].Bounds.Y,17,23);
   int handlesBefore=GetGuiResources(Process.GetCurrentProcess().Handle,0);for(int i=0;i<100;i++)DesktopCapture.CaptureRegion(region);int handlesAfter=GetGuiResources(Process.GetCurrentProcess().Handle,0);Check(handlesBefore==handlesAfter,"100 captures release all GDI handles");

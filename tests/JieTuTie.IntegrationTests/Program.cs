@@ -108,6 +108,23 @@ internal static partial class Program
             var settingsFeedbackRender=args.FirstOrDefault(a=>a.StartsWith("--settings-feedback-render-only=",StringComparison.Ordinal));if(settingsFeedbackRender!=null){RenderSettingsFeedbackEvidence(app,Path.GetFullPath(settingsFeedbackRender.Substring("--settings-feedback-render-only=".Length)));return 0;}
             var settingsReadResource=args.FirstOrDefault(a=>a.StartsWith("--settings-read-resource-only=",StringComparison.Ordinal));if(settingsReadResource!=null){RunSettingsReadResource(app,Path.GetFullPath(settingsReadResource.Substring("--settings-read-resource-only=".Length)));return 0;}
             var settingsReadRender=args.FirstOrDefault(a=>a.StartsWith("--settings-read-render-only=",StringComparison.Ordinal));if(settingsReadRender!=null){RenderSettingsReadEvidence(app,Path.GetFullPath(settingsReadRender.Substring("--settings-read-render-only=".Length)));return 0;}
+            if (args.SequenceEqual(new[] { "--scroll-controls-only" }))
+            {
+                TestScrollPreview();
+                TestScrollRetryFeedback();
+                TestScrollFinishRetainsResult();
+                TestScrollFinishWaitsForSample();
+                TestScrollDirectSave();
+                TestScrollPresentation();
+                TestPauseBoundary();
+                Console.WriteLine($"PASS: {Results.Count} synthetic scroll control checks without native capture or dialogs.");
+                return 0;
+            }
+            if (args.Length == 1 && args[0].StartsWith("--scroll-content-only=", StringComparison.Ordinal))
+            {
+                RenderScrollEvidence(Path.GetFullPath(args[0].Substring("--scroll-content-only=".Length)));
+                return 0;
+            }
             if (args.SequenceEqual(new[] { "--pin-copy-order-only" }))
             {
                 TestPinCopyOrder();
@@ -206,6 +223,8 @@ internal static partial class Program
             TestEditorTextCancellation();
             TestPendingClipboardRevisions();
             TestScrollPauseCancelsSample();
+            TestScrollPresentation();
+            TestPauseBoundary();
             TestScrollFinishRetainsResult();
             TestScrollFinishWaitsForSample();
             TestScrollDirectSave();

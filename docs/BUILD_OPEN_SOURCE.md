@@ -5,7 +5,7 @@
 - Windows x64，PowerShell 7。
 - .NET SDK 10.0.402；global.json 禁止滚动升级。SDK 默认路径 E:\Codex\Programs\dotnet\dotnet.exe。
 - 发布运行时 10.0.13，应用依赖和传递依赖使用仓库 lock 文件。
-- 安装器需要 NSIS 3.04，默认路径 E:\Codex\Programs\LocalMedia-NSIS\makensis.exe。后台检查不需要它。
+- 安装器需要 NSIS 3.04，默认路径 E:\Codex\Programs\JieTuTie-NSIS-3.04\nsis-3.04\makensis.exe。后台检查不需要它。
 - 工具、仓库、缓存、临时文件及输出位于 E:；本机规则完整保留在 AGENTS.md。
 
 脚本不会安装工具、改系统目录或自动使用 C:/D: 代替 E:。使用其他 E: SDK 路径时传入 -Dotnet。预先准备环境，当前检查没有验证另一套工具链。

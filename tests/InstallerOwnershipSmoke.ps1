@@ -1,5 +1,5 @@
 #requires -Version 7.0
-param([string]$Nsis='E:\Codex\Programs\LocalMedia-NSIS\makensis.exe',[string]$ReportPath='')
+param([string]$Nsis='E:\Codex\Programs\JieTuTie-NSIS-3.04\nsis-3.04\makensis.exe',[string]$ReportPath='')
 $ErrorActionPreference='Stop'
 $fixtureRoot=Join-Path 'E:\Codex\Temp' ('JieTuTie-ownership-'+[Guid]::NewGuid().ToString('N'))
 $env:TEMP='E:\Codex\Temp';$env:TMP=$env:TEMP

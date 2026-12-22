@@ -1,7 +1,7 @@
 #requires -Version 7.0
 param(
     [string]$Dotnet = 'E:\Codex\Programs\dotnet\dotnet.exe',
-    [string]$Nsis = 'E:\Codex\Programs\LocalMedia-NSIS\makensis.exe',
+    [string]$Nsis = 'E:\Codex\Programs\JieTuTie-NSIS-3.04\nsis-3.04\makensis.exe',
     [string]$Version,
     [switch]$PrepareFormal,
     [switch]$SkipTests,

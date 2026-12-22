@@ -37,6 +37,14 @@ internal static partial class Program
             Console.WriteLine($"RESULT: {_passed} passed, {_failed} failed");
             return _failed == 0 ? 0 : 1;
         }
+        if (args.SequenceEqual(new[] { "--transparency-only" }))
+        {
+            _scratch = Path.Combine(AppContext.BaseDirectory, "test-output");
+            Directory.CreateDirectory(_scratch);
+            RunTransparencyTests();
+            Console.WriteLine($"RESULT: {_passed} passed, {_failed} failed");
+            return _failed == 0 ? 0 : 1;
+        }
         if(args.Contains("--scroll-composite-only")){RunScrollCompositeBufferTests();Console.WriteLine($"RESULT: {_passed} passed, {_failed} failed");return _failed==0?0:1;}
         var previewProbe=args.FirstOrDefault(a=>a.StartsWith("--scroll-preview-probe=",StringComparison.Ordinal));if(previewProbe!=null){RunScrollPreviewProbe(Path.GetFullPath(previewProbe.Substring("--scroll-preview-probe=".Length)));return 0;}
         var budgetProbe=args.FirstOrDefault(a=>a.StartsWith("--edit-budget-probe=",StringComparison.Ordinal));
@@ -80,6 +88,7 @@ internal static partial class Program
         RunPixelPrivacyTests();
         RunProtectedFileTests();
         RunMosaicTests();
+        RunTransparencyTests();
         RunImageImportTests();
         RunImageImportBufferTests();
         RunPinRecoveryTests();

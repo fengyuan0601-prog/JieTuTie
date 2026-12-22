@@ -60,6 +60,9 @@ public static class DocumentRenderer
             // Cropping and masking must precede resampling. A clip on the scaled result is too late.
             var input = crop == frame ? source : new CroppedBitmap(source, PixelsOf(crop));
             dc.DrawImage(masks.Length == 0 ? input : MaskedThumbnail(input, crop, masks, width, height), crop);
+            // Annotations below a mask are drawn after resampling. Whole output pixels keep a
+            // softened mask edge from revealing them.
+            for (int i = 0; i < masks.Length; i++) masks[i] = masks[i] with { Area = CoverPixels(masks[i].Area, crop, width, height) };
         }
         else dc.DrawImage(source, frame);
 
@@ -180,6 +183,15 @@ public static class DocumentRenderer
         public uint Bgra => 0xff000000u | (uint)Ink.R << 16 | (uint)Ink.G << 8 | Ink.B;
     }
 
+    private static Rect CoverPixels(Rect area, Rect crop, int width, int height)
+    {
+        double x = width / crop.Width, y = height / crop.Height;
+        // Rounding back to source units must never shrink the mask: mosaics sample around it.
+        return Rect.Union(area, new Rect(
+            new Point(crop.X + Math.Floor((area.Left - crop.X) * x) / x, crop.Y + Math.Floor((area.Top - crop.Y) * y) / y),
+            new Point(crop.X + Math.Ceiling((area.Right - crop.X) * x) / x, crop.Y + Math.Ceiling((area.Bottom - crop.Y) * y) / y)));
+    }
+
     private static Int32Rect PixelsOf(Rect r) => new((int)r.X, (int)r.Y, (int)r.Width, (int)r.Height);
 
     // Average premultiplied, already censored pixels in bounded strips. A 1x1 thumbnail
@@ -231,6 +243,14 @@ public static class DocumentRenderer
         return BitmapSource.Create(width, height, 96, 96, PixelFormats.Pbgra32, null, pixels, width * 4);
     }
 
+    // A translucent cell would let the pixels it stands for show through.
+    private static uint OverWhite(uint bgra)
+    {
+        uint alpha = bgra >> 24, white = 255 * (255 - alpha) + 127;
+        uint Blend(int shift) => ((bgra >> shift & 255) * alpha + white) / 255 << shift;
+        return 0xff000000u | Blend(16) | Blend(8) | Blend(0);
+    }
+
     private static void DrawMosaic(DrawingContext dc, BitmapSource source, Annotation annotation, Rect crop, Redaction[] masks)
     {
         var area = annotation.Bounds;
@@ -261,7 +281,7 @@ public static class DocumentRenderer
                 int left = Math.Max(xs[0], (int)mask.Area.Left), right = Math.Min(xs[^1] + 1, (int)mask.Area.Right);
                 if (left < right) Array.Fill(row, mask.Bgra, left - xs[0], right - left);
             }
-            for (int j = 0; j < xs.Length; j++) cells[i * xs.Length + j] = row[xs[j] - xs[0]];
+            for (int j = 0; j < xs.Length; j++) cells[i * xs.Length + j] = OverWhite(row[xs[j] - xs[0]]);
         }
         var grid = BitmapSource.Create(xs.Length, ys.Length, 96, 96, PixelFormats.Bgra32, null, cells, xs.Length * 4);
         var layer = new DrawingGroup { ClipGeometry = new RectangleGeometry(area) };

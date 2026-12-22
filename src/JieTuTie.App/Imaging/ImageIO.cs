@@ -66,6 +66,27 @@ public static class ImageIO
         };
     }
 
+    // JPEG has no alpha. The encoder would drop it and turn transparent areas black.
+    private static BitmapSource OverWhite(BitmapSource image)
+    {
+        if (image.Format != PixelFormats.Pbgra32) image = new FormatConvertedBitmap(image, PixelFormats.Pbgra32, null, 0);
+        int width = image.PixelWidth, height = image.PixelHeight, rows = Math.Max(1, 262144 / width);
+        WriteableBitmap? result = null;
+        var strip = new uint[width * Math.Min(rows, height)];
+        for (int top = 0; top < height; top += rows)
+        {
+            var area = new Int32Rect(0, top, width, Math.Min(rows, height - top));
+            var pixels = strip.AsSpan(0, width * area.Height);
+            image.CopyPixels(area, strip, width * 4, 0);
+            if (pixels.IndexOfAnyExceptInRange(0xff000000u, uint.MaxValue) < 0) continue;
+            // Premultiplied channels never exceed alpha, so adding white cannot carry.
+            foreach (ref uint pixel in pixels) pixel += (255 - (pixel >> 24)) * 0x01010101u;
+            (result ??= new WriteableBitmap(image)).WritePixels(area, strip, width * 4, 0);
+        }
+        result?.Freeze();
+        return result ?? image;
+    }
+
     public static void Save(BitmapSource snapshot, string path)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -77,6 +98,7 @@ public static class ImageIO
             ".jpg" or ".jpeg" => new JpegBitmapEncoder { QualityLevel = 95 },
             _ => throw new NotSupportedException("保存格式须为 PNG 或 JPEG。")
         };
+        if (encoder is JpegBitmapEncoder) snapshot = OverWhite(snapshot);
         // A new frame deliberately excludes source metadata, thumbnails and color-context payloads.
         encoder.Frames.Add(BitmapFrame.Create(snapshot, null, null, null));
         string temp = Path.Combine(Path.GetDirectoryName(fullPath)!, "." + Path.GetFileName(fullPath) + "." + Guid.NewGuid().ToString("N") + ".tmp");

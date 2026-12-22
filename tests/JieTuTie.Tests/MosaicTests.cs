@@ -25,6 +25,8 @@ internal static partial class Program
     }
 
     // Frozen 1.0 sampling and rectangle compositing for unmasked, uncropped documents only.
+    // One deliberate difference: 1.0 painted a translucent sample as is, so the pixels it was
+    // meant to replace stayed visible. The sample is now blended over white first.
     private static BitmapSource RectangleReference(CaptureDocument doc)
     {
         var visual = new DrawingVisual();
@@ -47,7 +49,8 @@ internal static partial class Program
             {
                 int w = Math.Min(block, (int)area.Right - x), h = Math.Min(block, (int)area.Bottom - y);
                 doc.Source.CopyPixels(new Int32Rect(x + w / 2, y + h / 2, 1, 1), sample, 4, 0);
-                dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(sample[3], sample[2], sample[1], sample[0])),
+                byte White(byte c) => (byte)((c * sample[3] + 255 * (255 - sample[3]) + 127) / 255);
+                dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(White(sample[2]), White(sample[1]), White(sample[0]))),
                     null, new Rect(x, y, w, h));
             }
             dc.Pop(); dc.Pop(); dc.Pop(); dc.Pop();
@@ -75,7 +78,7 @@ internal static partial class Program
             foreach (int stroke in new[]{1, 3, 8})
                 CheckMosaic(Pattern(103, 79, false, region, stroke));
         });
-        Test("mosaic preserves alpha blending of translucent imported pixels", () =>
+        Test("mosaic cells of translucent imported pixels are opaque over white and keep their geometry", () =>
             CheckMosaic(Pattern(123, 67, true, new Rect(3, 4, 111, 57), 2)));
         Test("very narrow or tall mosaics preserve their partial final cell", () =>
         {

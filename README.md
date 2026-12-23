@@ -1,5 +1,7 @@
 # 截图钉 · JieTuTie
 
+[官方产品页 / Official website](https://ideorin.com/software/jietutie/) · [使用教程：把截图钉在旁边，对照抄录两行文字](https://ideorin.com/help/jietutie/)
+
 截图、标注，随手贴。由一念开物 · IDEORIN 出品。
 
 原名截图贴。Windows x64 桌面截图工具，使用 C#、WPF、.NET 10 和 Win32。应用代码按 **GPL-3.0-or-later** 开源，图标与第三方组件的许可分别保留。
